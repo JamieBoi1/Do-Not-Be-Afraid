@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Be Not Afraid</title>
+<meta name="claude:search" content="Be Not Afraid is a first-person psychological horror game set in an impossible cathedral. Night 1: find the prayer book, solve a ring puzzle, judge whether an angel tells the truth, and hide from it. Touch and keyboard controls, dark candlelit 3D graphics.">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#000;color:#e8dfcc;font-family:Georgia,'Times New Roman',serif;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+.layer{position:fixed;inset:0;pointer-events:none}
+button{font:inherit;color:#e8dfcc;background:rgba(14,11,9,.78);border:1px solid #7d6a44;border-radius:4px;padding:10px 16px;cursor:pointer;pointer-events:auto}
+button:focus-visible{outline:2px solid #ffd98a}
+#hud{display:none}
+#obj{position:absolute;left:calc(12px + env(safe-area-inset-left));top:calc(10px + env(safe-area-inset-top));max-width:62%;font-size:13px;opacity:.85;text-shadow:0 0 6px #000}
+#top{position:absolute;right:calc(8px + env(safe-area-inset-right));top:calc(8px + env(safe-area-inset-top));display:flex;gap:6px}
+#top button{padding:7px 10px;font-size:12px}
+#marks{position:absolute;inset:0;overflow:hidden}
+.mk{position:absolute;width:0;height:0}
+.mk i{position:absolute;left:-13px;top:-13px;width:22px;height:22px;border:2px solid #ffe2a0;transform:rotate(45deg);box-shadow:0 0 12px #ffb33c,inset 0 0 8px #ffb33c;animation:mk 1.6s ease-in-out infinite}
+.mk u{position:absolute;left:-11px;top:-8px;width:22px;height:16px;background:#ffe2a0;clip-path:polygon(0 0,100% 50%,0 100%,30% 50%);display:none;filter:drop-shadow(0 0 5px #ffb33c)}
+.mk span{position:absolute;left:-70px;width:140px;top:18px;text-align:center;font-size:11px;line-height:1.3;color:#ffe2a0;text-shadow:0 0 4px #000,0 0 8px #000}
+.mk.off i{display:none}.mk.off u{display:block}
+.mk.minor{opacity:.6}.mk.minor i{width:12px;height:12px;left:-8px;top:-8px}
+@keyframes mk{50%{opacity:.45}}
+@media(prefers-reduced-motion:reduce){.mk i{animation:none}}
+#dot{position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px;border-radius:2px;background:#e8dfcc;opacity:.5}
+#prompt{position:absolute;left:0;right:0;top:56%;text-align:center;font-size:15px;text-shadow:0 0 8px #000}
+#stam{position:absolute;left:40%;right:40%;bottom:calc(8px + env(safe-area-inset-bottom));height:2px;background:#e8dfcc;opacity:0;transform-origin:center}
+#meters{position:absolute;left:calc(12px + env(safe-area-inset-left));bottom:calc(8px + env(safe-area-inset-bottom));font-size:11px;opacity:.6}
+#sub{position:fixed;left:5%;right:5%;bottom:24%;text-align:center;font-size:17px;line-height:1.45;text-shadow:0 0 4px #000,0 0 12px #000;pointer-events:none;z-index:4}
+#sub b{color:#ffd98a;font-weight:normal;font-variant:small-caps}
+#touch{display:none}
+@media(pointer:coarse){#sub{bottom:270px;font-size:15px}}
+@media(pointer:coarse) and (max-height:500px){#sub{bottom:12px;left:22%;right:22%}}
+#touch button{position:absolute;margin-bottom:env(safe-area-inset-bottom);width:62px;height:62px;border-radius:31px;padding:0;font-size:12px;background:rgba(14,11,9,.5)}
+#stick{position:absolute;width:100px;height:100px;margin:-50px;border:1px solid #7d6a4488;border-radius:50px;display:none}
+#stick i{position:absolute;left:30px;top:30px;width:40px;height:40px;border-radius:20px;background:#e8dfcc33}
+.screen{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:safe center;overflow-y:auto;touch-action:pan-y;padding:24px 18px;box-sizing:border-box;background:rgba(3,2,4,.86);z-index:5;text-align:center}
+.screen h1{font-size:clamp(30px,9vw,72px);letter-spacing:.14em;font-weight:normal;margin:0 0 6px;text-shadow:0 0 30px #b98a3a}
+.screen h2{font-weight:normal;letter-spacing:.1em;margin:0 0 12px}
+.screen p{max-width:34em;margin:6px 0 12px;line-height:1.5}
+.screen button{display:block;width:min(320px,86vw);margin:5px 0;flex:none}
+#menu{background:linear-gradient(rgba(0,0,0,.15),rgba(0,0,0,.75))}
+.row{display:flex;justify-content:space-between;gap:12px;width:min(360px,90vw);margin:5px 0;align-items:center;text-align:left;font-size:14px}
+.entry{width:min(520px,92vw);text-align:left;border-bottom:1px solid #7d6a4455;padding:8px 0;font-size:14px;line-height:1.45}
+#skip{display:none;position:fixed;z-index:4;right:calc(14px + env(safe-area-inset-right));bottom:calc(18px + env(safe-area-inset-bottom));min-width:96px;min-height:46px}
+#black{background:#000;position:fixed;inset:0;opacity:0;pointer-events:none;z-index:3}
+</style></head><body>
+<canvas id="c"></canvas>
+<div id="black"></div>
+<div id="hud" class="layer"><div id="marks"></div><div id="obj"></div><div id="top"><button data-a="journal">Journal</button><button data-a="inv">Items</button><button data-a="pause" aria-label="Pause">II</button></div><div id="dot"></div><div id="prompt"></div><div id="stam"></div><div id="meters"></div></div>
+<div id="touch" class="layer"><div id="stick"><i></i></div>
+<button data-a="use" style="right:14px;bottom:110px">Use</button><button data-a="lantern" style="right:84px;bottom:58px">Lamp</button>
+<button data-a="run" style="right:14px;bottom:36px">Run</button><button data-a="crouch" style="right:84px;bottom:132px">Crouch</button><button data-a="pray" style="right:14px;bottom:184px">Pray</button></div>
+<div id="sub"></div>
+<button id="skip">Skip</button>
+<div id="menu" class="screen"></div>
+<div id="panel" class="screen"></div>
+<script>
+'use strict';
+const $=id=>document.getElementById(id), cv=$('c');
+const gl=cv.getContext('webgl2',{antialias:false,powerPreference:'high-performance'});
+if(!gl){document.body.innerHTML='<p style="padding:30px">This game needs WebGL 2. Try a current browser.</p>';throw Error('no webgl2');}
+const isTouch=matchMedia('(pointer:coarse)').matches;
+const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}};
+const opt=Object.assign({sens:1,vol:.8,bright:1,quality:isTouch?1:2,subs:1,distort:1,bob:1,flash:1,marks:1},store.get('bna-opt')||{});
+
+/* ---------- math ---------- */
+const M={
+ id:()=>[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1],
+ mul(a,b){const o=new Array(16);for(let c=0;c<4;c++)for(let r=0;r<4;r++)o[c*4+r]=a[r]*b[c*4]+a[4+r]*b[c*4+1]+a[8+r]*b[c*4+2]+a[12+r]*b[c*4+3];return o},
+ T:(x,y,z)=>[1,0,0,0,0,1,0,0,0,0,1,0,x,y,z,1],
+ S:(x,y,z)=>[x,0,0,0,0,y,0,0,0,0,z,0,0,0,0,1],
+ RX:a=>{const c=Math.cos(a),s=Math.sin(a);return[1,0,0,0,0,c,s,0,0,-s,c,0,0,0,0,1]},
+ RY:a=>{const c=Math.cos(a),s=Math.sin(a);return[c,0,-s,0,0,1,0,0,s,0,c,0,0,0,0,1]},
+ RZ:a=>{const c=Math.cos(a),s=Math.sin(a);return[c,s,0,0,-s,c,0,0,0,0,1,0,0,0,0,1]},
+ chain(...m){return m.reduce(M.mul)},
+ persp(f,a,n,fa){const t=1/Math.tan(f/2);return[t/a,0,0,0,0,t,0,0,0,0,(fa+n)/(n-fa),-1,0,0,2*fa*n/(n-fa),0]},
+ ortho(w,n,f){return[1/w,0,0,0,0,1/w,0,0,0,0,-2/(f-n),0,0,0,-(f+n)/(f-n),1]},
+ look(e,c){let z=norm(sub(e,c)),x=norm(cross([0,1,0],z)),y=cross(z,x);return[x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,-dot(x,e),-dot(y,e),-dot(z,e),1]}
+};
+const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const norm=a=>{const l=Math.hypot(...a)||1;return[a[0]/l,a[1]/l,a[2]/l]};
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),rnd=(a,b)=>a+Math.random()*(b-a);
+
+/* ---------- geometry (arrays of pos+normal) ---------- */
+function tri(o,a,b,c){const n=norm(cross(sub(b,a),sub(c,a)));for(const p of[a,b,c])o.push(p[0],p[1],p[2],n[0],n[1],n[2])}
+const quad=(o,a,b,c,d)=>{tri(o,a,b,c);tri(o,a,c,d)};
+function box(w,h,d){const o=[],x=w/2,y=h/2,z=d/2,v=(i,j,k)=>[i*x,j*y,k*z];
+ quad(o,v(-1,-1,1),v(1,-1,1),v(1,1,1),v(-1,1,1));quad(o,v(1,-1,-1),v(-1,-1,-1),v(-1,1,-1),v(1,1,-1));
+ quad(o,v(1,-1,1),v(1,-1,-1),v(1,1,-1),v(1,1,1));quad(o,v(-1,-1,-1),v(-1,-1,1),v(-1,1,1),v(-1,1,-1));
+ quad(o,v(-1,1,1),v(1,1,1),v(1,1,-1),v(-1,1,-1));quad(o,v(-1,-1,-1),v(1,-1,-1),v(1,-1,1),v(-1,-1,1));return o}
+/* lathe: profile of [radius,y] */
+function lathe(pr,seg=12){const o=[];for(let i=0;i<seg;i++){const a=i/seg*6.2832,b=(i+1)/seg*6.2832,p=(r,y,t)=>[Math.cos(t)*r,y,-Math.sin(t)*r];
+ for(let j=0;j<pr.length-1;j++){const[r0,y0]=pr[j],[r1,y1]=pr[j+1];if(r0>0)tri(o,p(r0,y0,a),p(r0,y0,b),p(r1,y1,b));if(r1>0)tri(o,p(r0,y0,a),p(r1,y1,b),p(r1,y1,a))}}return o}
+const cyl=(r,h,s=10)=>lathe([[0,0],[r,0],[r,h],[0,h]],s);
+const sphere=(r,s=10)=>{const p=[];for(let i=0;i<=8;i++){const a=-1.5708+i/8*3.1416;p.push([Math.max(0,Math.cos(a)*r),Math.sin(a)*r])}return lathe(p,s)};
+function torus(R,r,s=48,t=8){const o=[],p=(i,j)=>{const a=i/s*6.2832,b=j/t*6.2832;return[(R+r*Math.cos(b))*Math.cos(a),(R+r*Math.cos(b))*Math.sin(a),r*Math.sin(b)]};
+ for(let i=0;i<s;i++)for(let j=0;j<t;j++)quad(o,p(i,j),p(i+1,j),p(i+1,j+1),p(i,j+1));return o}
+/* a wing extending along +x, built from layered feathers */
+function wing(len,n=26,reverse=false){const o=[];for(let i=0;i<n;i++){const u=i/(n-1),bx=u*len*.75,by=Math.sin(u*2.4)*len*.16,
+ L=len*(.22+.42*Math.sin(.4+u*2.3))*(1+.12*Math.sin(i*7.3)),ang=(reverse?1.9:-1.5)+u*(reverse?-1.3:1.35),dx=Math.cos(ang),dy=Math.sin(ang),wd=len*.04,z=(i%3)*.03;
+ const a=[bx,by,z],m1=[bx+dx*L*.55-dy*wd,by+dy*L*.55+dx*wd,z+.05],t=[bx+dx*L,by+dy*L,z],m2=[bx+dx*L*.55+dy*wd,by+dy*L*.55-dx*wd,z+.02];quad(o,a,m2,t,m1)}
+ for(let i=0;i<10;i++){const u=i/10,v=(i+1)/10,f=q=>[q*len*.75,Math.sin(q*2.4)*len*.16,.1];quad(o,f(u),f(v),[f(v)[0],f(v)[1]+len*.05,.1],[f(u)[0],f(u)[1]+len*.05,.1])}return o}
+function xf(src,m){const o=new Array(src.length);for(let i=0;i<src.length;i+=6){for(let k=0;k<3;k++)o[i+k]=m[k]*src[i]+m[4+k]*src[i+1]+m[8+k]*src[i+2]+m[12+k];
+ const n=norm([0,1,2].map(k=>m[k]*src[i+3]+m[4+k]*src[i+4]+m[8+k]*src[i+5]));o[i+3]=n[0];o[i+4]=n[1];o[i+5]=n[2]}return o}
+function mesh(data){const vao=gl.createVertexArray();gl.bindVertexArray(vao);const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.STATIC_DRAW);
+ gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,24,0);gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,3,gl.FLOAT,false,24,12);gl.bindVertexArray(null);return{vao,n:data.length/6}}
+
+/* ---------- shaders ---------- */
+function prog(vs,fs){const p=gl.createProgram();for(const[t,s]of[[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fs]]){const h=gl.createShader(t);gl.shaderSource(h,'#version 300 es\nprecision highp float;precision highp sampler2DShadow;\n'+s);gl.compileShader(h);if(!gl.getShaderParameter(h,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(h));gl.attachShader(p,h)}
+ gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));const u={};for(let i=0;i<gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);i++){const n=gl.getActiveUniform(p,i).name.replace('[0]','');u[n]=gl.getUniformLocation(p,n)}return{p,u}}
+const scene=prog(`layout(location=0)in vec3 P;layout(location=1)in vec3 N;uniform mat4 VP,Md;out vec3 wp,wn,lp;
+void main(){vec4 w=Md*vec4(P,1.);wp=w.xyz;wn=mat3(Md)*N;lp=P;gl_Position=VP*w;}`,
+`in vec3 wp,wn,lp;out vec4 o;uniform vec3 col,eye,lpos[16],lcol[16],lamp,fwd,moonDir;uniform float mat,glow,time,moon,amb,lampOn;uniform mat4 LVP;uniform sampler2DShadow sm;
+float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
+float fbm(vec2 p){return .55*n2(p)+.3*n2(p*2.7)+.15*n2(p*7.1);}
+void main(){vec3 N=normalize(wn),V=normalize(eye-wp);if(dot(N,V)<0.)N=-N;
+ vec3 a=abs(N);vec2 uv=a.y>.6?wp.xz:(a.x>a.z?wp.zy:wp.xy);vec3 alb=col;float spec=.05,pw=12.;vec3 em=col*glow;
+ if(mat<.5||mat>5.5&&mat<6.5){bool fl=mat>5.5;vec2 s=fl?uv/1.6:vec2(uv.x/1.5,uv.y/.7);if(!fl)s.x+=.5*mod(floor(s.y),2.);
+   vec2 c=floor(s),f=fract(s);float e=min(min(f.x,1.-f.x)*(fl?1.6:1.5),min(f.y,1.-f.y)*(fl?1.6:.7));float j=smoothstep(0.,.045,e);
+   float t=fbm(uv*3.);alb*=(.65+.55*t)*(.8+.35*h(c))*(.35+.65*j);
+   if(fl){alb*=mod(c.x+c.y,2.)<.5?1.:.55;float wet=smoothstep(.45,.7,fbm(uv*.35+4.));spec=.12+wet*.9;pw=20.+wet*140.;alb*=1.-wet*.45;}
+   vec3 bump=vec3(fbm(uv*9.)-.5,fbm(uv*9.+5.)-.5,fbm(uv*9.+9.)-.5);N=normalize(N+bump*(fl?.12:.55));}
+ else if(mat<1.5){alb*=.6+.7*fbm(vec2(uv.x*14.,uv.y*1.2));spec=.12;}
+ else if(mat<2.5){alb*=.7+.5*fbm(uv*6.);spec=1.1;pw=40.;}
+ else if(mat<3.5){alb*=.75+.4*fbm(uv*20.);}
+ else if(mat<4.5){o=vec4(col*glow*(1.+.08*sin(time*9.+wp.x*7.+wp.z*3.)),1.);return;}
+ else if(mat<5.5){vec2 q=vec2(lp.x,lp.y)*vec2(2.2,1.3);vec2 c=floor(q),f=fract(q);float d1=9.,d2=9.;vec2 id=c;
+   for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 g=vec2(x,y),r=g+vec2(h(c+g),h(c+g+7.))-f;float d=dot(r,r);if(d<d1){d2=d1;d1=d;id=c+g;}else d2=min(d2,d);}
+   float k=h(id+3.);vec3 gc=k<.3?vec3(.6,.07,.08):k<.55?vec3(.08,.14,.6):k<.75?vec3(.75,.45,.07):k<.9?vec3(.1,.35,.25):vec3(.4,.1,.45);
+   float lead=smoothstep(.02,.12,d2-d1);float halo=smoothstep(1.3,1.1,length(lp.xy-vec2(0,2.)))*smoothstep(.75,.9,length(lp.xy-vec2(0,2.)));
+   float fig=smoothstep(.12,.0,abs(lp.x)-max(0.,.75-(lp.y+2.5)*.17))*step(-3.5,lp.y)*step(lp.y,1.4);gc=mix(gc,vec3(.9,.75,.4),max(halo,fig*.8));
+   float storm=fbm(vec2(lp.x*.6+time*.07,lp.y*.5-time*.02)+wp.z);o=vec4(gc*lead*(.25+1.3*storm*storm)*glow,1.);return;}
+ else if(mat<7.5){alb*=.55+.6*fbm(lp.xy*9.);spec=.35;pw=18.;em*=.4+.9*fbm(lp.xy*3.-vec2(0,time*1.5));}
+ vec3 sum=alb*amb*vec3(.35,.4,.6);
+ for(int i=0;i<16;i++){vec3 L=lpos[i]-wp;float d=length(L);L/=d;float at=1./(1.+d*d*.16)*smoothstep(16.,6.,d);if(at<=0.)continue;
+   float df=max(dot(N,L),0.);sum+=lcol[i]*at*(alb*df+spec*pow(max(dot(N,normalize(L+V)),0.),pw)*step(0.,df));}
+ { vec4 s=LVP*vec4(wp+N*.08,1.);vec3 p=s.xyz/s.w*.5+.5;float sh=0.;if(p.x>0.&&p.x<1.&&p.y>0.&&p.y<1.){for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++)sh+=texture(sm,vec3(p.xy+vec2(x,y)/1200.,p.z-.002));sh/=9.;}
+   float df=max(dot(N,moonDir),0.);sum+=vec3(.32,.42,.7)*moon*sh*(alb*df+spec*.6*pow(max(dot(N,normalize(moonDir+V)),0.),pw)); }
+ if(lampOn>0.){vec3 L=lamp-wp;float d=length(L);L/=d;float cone=smoothstep(.45,.95,dot(-L,fwd))*.8+.2;sum+=vec3(1.,.66,.33)*lampOn*cone*2.6/(1.+d*d*.09)*(alb*max(dot(N,L),0.)+spec*.5*pow(max(dot(N,normalize(L+V)),0.),pw));}
+ sum+=em;float dist=length(eye-wp);vec3 fog=mix(vec3(.012,.014,.026),vec3(.03,.026,.035),fbm(wp.xz*.08+time*.05));
+ float fa=1.-exp(-dist*.028);fa=max(fa,smoothstep(11.,27.,wp.y));o=vec4(mix(sum,fog,clamp(fa,0.,1.)),1.);}`);
+const depthP=prog(`layout(location=0)in vec3 P;uniform mat4 VP,Md;void main(){gl_Position=VP*Md*vec4(P,1.);}`,`void main(){}`);
+const partP=prog(`layout(location=0)in vec4 P;uniform mat4 VP;uniform float h;out float k;void main(){gl_Position=VP*vec4(P.xyz,1.);k=P.w;gl_PointSize=clamp(h*(k>.5?.03:.016)/gl_Position.w,1.,9.);}`,
+`in float k;out vec4 o;void main(){float d=length(gl_PointCoord-.5);if(d>.5)discard;o=vec4((k>.5?vec3(2.2,.8,.2):vec3(.16,.15,.15))*(1.-d*2.),1.);}`);
+const quadV=`out vec2 uv;void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);uv=p;gl_Position=vec4(p*2.-1.,0,1);}`;
+const blurP=prog(quadV,`in vec2 uv;out vec4 o;uniform sampler2D t;uniform vec2 d;uniform float th;void main(){float w[5]=float[](.227,.195,.122,.054,.016);vec3 c=max(texture(t,uv).rgb-th,0.)*w[0];for(int i=1;i<5;i++){c+=max(texture(t,uv+d*float(i)).rgb-th,0.)*w[i];c+=max(texture(t,uv-d*float(i)).rgb-th,0.)*w[i];}o=vec4(c,1.);}`);
+const postP=prog(quadV,`in vec2 uv;out vec4 o;uniform sampler2D t,b;uniform float time,fear,bright,white,blind;
+vec3 aces(vec3 x){return clamp(x*(2.51*x+.03)/(x*(2.43*x+.59)+.14),0.,1.);}
+void main(){vec2 u=uv,c=u-.5;u+=fear*.006*vec2(sin(u.y*19.+time*2.3),cos(u.x*17.+time*1.9))*dot(c,c)*3.;
+ vec3 s=vec3(texture(t,u+c*fear*.012).r,texture(t,u).g,texture(t,u-c*fear*.012).b)+texture(b,u).rgb*.9;s=aces(s*bright*1.25);s=pow(s,vec3(1./2.2));
+ s*=1.-dot(c,c)*(1.1+fear*1.3);s+=(fract(sin(dot(uv*vec2(913.,467.)+fract(time),vec2(12.9,78.2)))*43758.5)-.5)*.045;o=vec4(mix(mix(s,vec3(1.,.9,.65),blind),vec3(1.),white),1.);}`);
+
+/* ---------- render targets ---------- */
+const hdr=!!gl.getExtension('EXT_color_buffer_float');
+function target(w,h,depth){const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,hdr?gl.RGBA16F:gl.RGBA8,w,h,0,gl.RGBA,hdr?gl.HALF_FLOAT:gl.UNSIGNED_BYTE,null);
+ for(const[k,v]of[[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v);
+ const f=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,f);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,t,0);
+ let r=null;if(depth){r=gl.createRenderbuffer();gl.bindRenderbuffer(gl.RENDERBUFFER,r);gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT24,w,h);gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,r)}return{t,f,r,w,h}}
+let main_,b1,b2;
+function resize(){const s=[.5,.75,1][opt.quality]*Math.min(devicePixelRatio||1,1.5),w=Math.max(2,innerWidth*s|0),h=Math.max(2,innerHeight*s|0);cv.width=w;cv.height=h;
+ for(const t of[main_,b1,b2])if(t){gl.deleteTexture(t.t);gl.deleteFramebuffer(t.f);if(t.r)gl.deleteRenderbuffer(t.r)}
+ main_=target(w,h,true);b1=target(w>>2||1,h>>2||1);b2=target(w>>2||1,h>>2||1)}
+addEventListener('resize',resize);resize();
+const smTex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,smTex);gl.texImage2D(gl.TEXTURE_2D,0,gl.DEPTH_COMPONENT24,2048,2048,0,gl.DEPTH_COMPONENT,gl.UNSIGNED_INT,null);
+for(const[k,v]of[[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_COMPARE_MODE,gl.COMPARE_REF_TO_TEXTURE],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v);
+const smF=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,smF);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.TEXTURE_2D,smTex,0);
+const moonDir=norm([.55,.75,.2]),LVP=M.mul(M.ortho(48,1,160),M.look([moonDir[0]*70,moonDir[1]*70,moonDir[2]*70-20],[0,0,-20]));
+
+/* ---------- world ---------- */
+const colliders=[],lights=[],batches={},objects=[];
+const STONE=[.32,.29,.27],DARK=[.19,.17,.18],WOOD=[.2,.11,.06],GOLD=[.75,.53,.18],FLOOR=[.24,.22,.23];
+function add(geo,x,y,z,color,mat=0,glow=0,ry=0){const k=color.join()+'|'+mat+'|'+glow,b=batches[k]||(batches[k]={color,mat,glow,d:[]});const d=xf(geo,M.mul(M.T(x,y,z),M.RY(ry)));for(const v of d)b.d.push(v)}
+/* collider: centre x,z, half sizes, height (for line of sight) */
+function solid(x,z,hx,hz,h=30){const c={x,z,hx,hz,h,on:true};colliders.push(c);return c}
+function block(x,y,z,w,h,d,color,mat=0,col=true){add(box(w,h,d),x,y,z,color,mat);if(col&&y-h/2<1.6)solid(x,z,w/2,d/2,y+h/2)}
+function obj(geo,color,mat,glow=0){const o={mesh:mesh(geo),color,mat,glow,m:M.id(),on:true,cast:false};objects.push(o);return o}
+function candle(x,y,z,lit=true){add(cyl(.045,.32,6),x,y,z,[.75,.68,.52],3);add(lathe([[0,0],[.028,.05],[0,.13]],5),x,y+.33,z,[1,.55,.18],4,4)}
+function candelabrum(x,z,light=true){add(lathe([[.28,0],[.05,.12],[.05,1.25],[.34,1.34],[0,1.36]],8),x,0,z,GOLD,2);for(const[a,b]of[[0,0],[.22,0],[-.22,0],[0,.22],[0,-.22]])candle(x+a,1.34,z+b);solid(x,z,.3,.3,1.4);if(light)lights.push({p:[x,2.1,z],c:[2.6,1.35,.45],f:Math.random()*9})}
+
+add(box(34,.5,92),0,-.25,-24,FLOOR,6);
+/* outer walls with tall windows */
+for(const s of[-1,1]){
+ block(s*16.5,15,-22,1,30,84,DARK);
+ for(let z=12;z>-60;z-=8){const x=s*15.95;
+  const g=[];quad(g,[-1.5,-4,0],[1.5,-4,0],[1.5,2.5,0],[-1.5,2.5,0]);tri(g,[-1.5,2.5,0],[1.5,2.5,0],[0,5,0]);
+  const w=obj(g,[1,1,1],5,1.25);w.m=M.mul(M.T(x,8,z-4),M.RY(-s*1.5708));
+  for(const dz of[-1.75,1.75])add(box(.45,10.5,.35),x,7.7,z-4+dz,STONE);add(box(.6,.4,4),x,3.8,z-4,STONE);
+  block(s*15.6,15,z,.9,30,.9,STONE);}}
+block(0,15,20.5,34,30,1,DARK);
+/* sanctuary wall with gate opening */
+block(-10,15,-58,13,30,1.4,DARK);block(10,15,-58,13,30,1.4,DARK);add(box(7,21,1.4),0,19.5,-58,DARK);
+for(const s of[-1,1]){block(s*3.9,4.5,-57.2,.8,9,.8,STONE);add(lathe([[0,0],[.6,0],[.45,.5],[0,1.6]],8),s*3.9,9,-57.2,STONE)}
+for(let i=0;i<=12;i++){const a=i/12*3.1416;add(box(1.1,.7,1.7),-Math.cos(a)*3.6,8.6+Math.sin(a)*2.6,-57.9,STONE)}
+/* sanctuary beyond */
+block(-9,15,-72,1,30,28,DARK);block(9,15,-72,1,30,28,DARK);block(0,15,-85,19,30,1,DARK);
+for(let i=0;i<4;i++)add(box(10-i,.12,6-i),0,.06+i*.12,-78,STONE);block(0,1,-79,3,1.1,1.2,STONE);for(const x of[-1.2,-.6,.6,1.2])candle(x,1.55,-79);lights.push({p:[0,3,-77],c:[3,1.8,.6],f:1});
+/* pillars: two colonnades of clustered shafts */
+const shaft=lathe([[1.15,0],[1.15,.35],[.85,.6],[.72,1],[.66,16],[1,17],[1,30]],14),rib=lathe([[.2,0],[.17,30]],7);
+for(const x of[-8,8])for(let z=8;z>=-48;z-=8){add(shaft,x,0,z,STONE);for(const[a,b]of[[.72,0],[-.72,0],[0,.72],[0,-.72]])add(rib,x+a,0,z+b,STONE);solid(x,z,.95,.95);
+ if(z>-48){for(let i=0;i<=10;i++){const a=i/10*3.1416;add(box(.7,.6,.95),x,11+Math.sin(a)*3,z-4+Math.cos(a)*3.5,DARK)}}}
+/* pews */
+for(let z=2;z>=-38;z-=3.2)for(const s of[-1,1]){const x=s*3.9;if(Math.abs(z+22)<2)continue;add(box(4,.1,.7),x,.55,z,WOOD,1);add(box(4,.75,.1),x,.93,z+.34,WOOD,1);for(const d of[-1.95,0,1.95])add(box(.1,.95,.8),x+d,.48,z,WOOD,1);solid(x,z,2,.42,1.3)}
+add(box(2.6,.02,66),0,.012,-23,[.22,.03,.04],3);
+for(const[x,z]of[[-2.2,7],[2.2,7],[-6.3,-12],[6.3,-12],[-6.3,-33],[6.3,-33],[-12,-4],[12,-44],[-5,-52],[5,-52],[13,-22],[-13,-40]])candelabrum(x,z);
+for(let i=0;i<260;i++){const s=i%2?1:-1,z=rnd(-54,16);candle(s*rnd(14.3,15.2),[0,.0,.9][i%3],z)}
+for(const s of[-1,1])add(box(1.4,.9,70),s*14.8,.45,-20,STONE);
+/* wall statues */
+function angelStatue(){const o=[],p=(g,m)=>{for(const v of xf(g,m))o.push(v)};p(lathe([[.55,0],[.34,1],[.26,1.6],[.3,1.95],[.1,2.05],[0,2.05]],10),M.id());p(sphere(.19),M.T(0,2.26,0));
+ for(const s of[-1,1]){p(wing(1.5,16),M.chain(M.T(s*.15,1.75,-.22),M.S(s,1,1),M.RZ(.75)));p(cyl(.07,.55,6),M.chain(M.T(s*.3,1.8,.05),M.RZ(s*.55),M.RX(.55)));p(sphere(.085,6),M.T(s*.07,2.24,.21))}return o}
+const statueGeo=angelStatue();
+for(const x of[-14.8,14.8])for(let z=8;z>-52;z-=16){if(z===-24&&x>0)continue;add(statueGeo,x,.9,z,[.4,.39,.38],0,0,x>0?-1.5708:1.5708);block(x,.45,z,1.3,.9,1.3,STONE)}
+/* side chapel (west) with lectern */
+block(-12.6,2.2,-15,6,4.4,.6,STONE);block(-12.6,2.2,-27,6,4.4,.6,STONE);
+block(-12.5,.55,-21,.5,1.1,.5,WOOD,1);add(box(1.1,.12,.8),-12.5,1.18,-21,WOOD,1);
+/* tomb slab */
+block(-4,.4,-46,2.4,.8,1.2,STONE);add(box(2.1,.12,.95),-4,.86,-46,[.42,.4,.38],0);
+/* confession booths */
+const booths=[{x:13.6,z:-13},{x:-13.6,z:-47}];
+for(const b of booths){const s=Math.sign(b.x);block(b.x+s*.9,1.6,b.z,.2,3.2,2,WOOD,1);block(b.x,1.6,b.z-1,2,3.2,.2,WOOD,1);block(b.x,1.6,b.z+1,2,3.2,.2,WOOD,1);add(box(2.3,.25,2.4),b.x,3.3,b.z,WOOD,1);add(lathe([[.4,0],[0,1]],4),b.x,3.4,b.z,WOOD,1);
+ for(let i=-2;i<=2;i++)add(box(.07,1.8,.08),b.x-s*.95,2.2,b.z+i*.19,WOOD,1);add(box(.1,1.3,1.8),b.x-s*.95,.65,b.z,WOOD,1);b.door=solid(b.x-s*.95,b.z,.1,.9,3)}
+/* mechanism dais (east transept) */
+const MECH={x:12,z:-30};add(cyl(2.4,.18,24),MECH.x+1,0,MECH.z,STONE);block(14,2.6,-30,.6,5.2,5,STONE);
+const rings=[1.75,1.2,.68].map((R,i)=>{const g=torus(R,.11,48,8),gl_=[];for(const v of g)gl_.push(v);const o=obj(gl_,i===1?[.5,.36,.14]:GOLD,2,.04);
+ const marks=[];for(let k=0;k<6;k++){const a=k/6*6.2832;for(const v of xf(sphere(k?.07:.14,7),M.T(Math.sin(a)*R,Math.cos(a)*R,.14)))marks.push(v)}o.marks=obj(marks,[1,.85,.5],4,.9);o.R=R;return o});
+const needle=obj(lathe([[.16,0],[0,.45]],4),[1,.9,.6],4,2);needle.m=M.chain(M.T(13.6,5.05,-30),M.RZ(3.1416));
+/* inscriptions */
+const plaques=[{id:'chapel',p:[-15.3,1.9,-21],ry:1.5708},{id:'tomb',p:[-4,.95,-46],ry:0,flat:true},{id:'statue',p:[14.2,1.5,-24],ry:-1.5708},{id:'booth',p:[15.2,2,-8],ry:-1.5708}];
+for(const q of plaques){const m=M.chain(M.T(...q.p),M.RY(q.ry),q.flat?M.RX(-1.5708):M.id());const o=obj(box(1.4,.8,.08),[.45,.36,.2],2,.03);o.m=m;const g=[];for(let r=0;r<4;r++)for(let k=0;k<9;k++)if((k*7+r*3)%5)for(const v of xf(box(.07,.09,.03),M.T(-.52+k*.13,.24-r*.16,.06)))g.push(v);q.mark=obj(g,[1,.75,.3],4,.35);q.mark.m=m}
+block(14.7,.6,-24,.8,1.2,1.8,STONE);
+/* guardian statue that moves */
+const mover=obj(statueGeo,[.46,.45,.44],0);mover.cast=false;const moverCol=solid(5.6,-20,.45,.45,2.6);
+/* gate */
+const gateGeo=[];for(let i=-3;i<=3;i++)for(const v of xf(cyl(.1,9.2,8),M.T(i*.5,0,0)))gateGeo.push(v);for(const y of[.5,3,5.5,8])for(const v of xf(box(3.4,.18,.18),M.T(0,y,0)))gateGeo.push(v);
+const gateHalves=[-1,1].map(s=>{const o=obj(gateGeo,[.35,.26,.12],2,.02);o.s=s;return o});const gateCol=solid(0,-58,3.6,.5);
+const braziers=[-5.6,5.6].map(x=>{add(lathe([[.5,0],[.12,.2],[.12,1],[.6,1.35],[.45,1.35]],10),x,0,-55,[.3,.22,.1],2);solid(x,-55,.45,.45,1.4);const f=obj(lathe([[0,0],[.42,.15],[.25,.6],[0,1.2]],7),[1,.5,.12],4,3.2);f.m=M.T(x,1.3,-55);f.on=false;const l={p:[x,2.4,-55],c:[0,0,0],f:x};lights.push(l);return{x,z:-55,fire:f,light:l,lit:false}});
+/* lantern pickup */
+const lantern=obj([...xf(cyl(.14,.3,8),M.id()),...xf(lathe([[.18,.3],[0,.5]],8),M.id())],[1,.65,.3],4,1.6);lantern.m=M.T(1.1,.02,8.5);
+
+/* prayer book, lying open on the lectern */
+const bookAt=M.chain(M.T(-12.5,1.27,-21),M.RZ(-.12));
+const bookPart=(geo,x,y,z,tilt=0)=>xf(geo,M.chain(bookAt,M.T(x,y,z),M.RX(tilt)));
+const bookParts=[
+ obj([...bookPart(box(.56,.05,.4),0,0,-.2,.14),...bookPart(box(.56,.05,.4),0,0,.2,-.14)],[.36,.05,.05],3,.12),
+ obj([...bookPart(box(.5,.055,.36),0,.05,-.185,.14),...bookPart(box(.5,.055,.36),0,.05,.185,-.14)],[.9,.82,.62],3,.3),
+ obj([-1,1].flatMap(s=>[0,1,2,3,4].flatMap(i=>bookPart(box(.022,.006,.26),-.17+i*.08,.083,s*.185,-s*.14))),[.12,.07,.03],3),
+ obj(bookPart(box(.62,.008,.035),.05,.09,.02),[.8,.1,.08],3,.5)];
+
+/* false exit door */
+const exitDoor=obj((()=>{const g=[];quad(g,[-1.3,0,0],[1.3,0,0],[1.3,4.2,0],[-1.3,4.2,0]);return g})(),[1,.86,.55],4,3);exitDoor.m=M.mul(M.T(15.9,0,-40),M.RY(-1.5708));exitDoor.on=false;
+const exitLight={p:[14.6,2.4,-40],c:[0,0,0],f:0};lights.push(exitLight);
+
+/* ---------- beings ---------- */
+function makeWings(pairs,len,color,mat,glow,reverse){const g=wing(len,30,reverse),w=[];for(let i=0;i<pairs;i++)for(const s of[-1,1]){const o=obj(g,color,mat,glow);o.s=s;o.i=i;w.push(o)}return w}
+function poseWings(w,base,t,spread,speed=1){for(const o of w){const flap=Math.sin(t*speed*(1.1+o.i*.17)+o.i*2+o.s*.6)*.14,ang=[.75,.05,-.7][o.i]*spread+flap;
+ o.m=M.chain(base,M.T(o.s*.2,.2-o.i*.25,-.2-o.i*.05),M.S(o.s,1,1),M.RY(.25+(1-spread)*1.1),M.RZ(ang-(1-spread)*1.2))}}
+const setOn=(list,v)=>list.forEach(o=>o.on=v);
+/* Seraph */
+const seraph={w:makeWings(3,6.5,[1,.4,.08],7,1.5),body:obj(lathe([[0,-3],[.7,-1.8],[.45,0],[.65,.7],[.2,1],[0,1]],12),[1,.72,.3],4,1.5),head:obj(sphere(.42,12),[1,.85,.55],4,1.8),light:{p:[0,13,-10],c:[0,0,0],f:0},on:false};lights.push(seraph.light);setOn(seraph.w,false);seraph.body.on=seraph.head.on=false;
+/* Ophanim above the altar */
+const ophan=[4.2,3.3,2.4].map((R,i)=>{const e=[],pup=[];for(let k=0;k<R*9|0;k++){const a=k/(R*9|0)*6.2832,m=M.chain(M.T(Math.cos(a)*R,Math.sin(a)*R,.2),M.S(1.5,.8,.6));for(const v of xf(sphere(.13,7),m))e.push(v);for(const v of xf(sphere(.055,6),M.T(Math.cos(a)*R,Math.sin(a)*R,.29)))pup.push(v)}
+ return{ring:obj(torus(R,.17,64,8),GOLD,2,.18),eyes:obj(e,[1,.95,.75],4,1.1),pup:obj(pup,[.05,.02,0],4,1),i}});
+/* Comforter */
+const comf={x:0,z:-52,y:0,yaw:0,on:false,spread:.1,w:makeWings(3,2.3,[.05,.04,.06],7,0,false),
+ robe:obj(lathe([[.75,0],[.42,.9],[.24,1.6],[.36,2.05],[.12,2.2],[0,2.2]],12),[.07,.055,.075],3),
+ face:obj(xf(sphere(.22,14),M.S(.9,1.15,.9)),[.86,.74,.62],3,.18),hood:obj(box(.4,.07,.08),[.02,.01,.02],3),
+ halo:obj(torus(.38,.022,32,5),[1,.75,.3],4,2.4),light:{p:[0,3,-52],c:[0,0,0],f:2}};lights.push(comf.light);
+const comfParts=[comf.robe,comf.face,comf.hood,comf.halo,...comf.w];setOn(comfParts,false);
+/* Elior: small, warm, one wing darker than it should be */
+const elior={x:0,z:0,on:false,w:[-1,1].map(s=>{const o=obj(wing(.8,14),s<0?[.85,.82,.7]:[.55,.52,.5],7,s<0?.5:.25);o.s=s;return o}),body:obj(lathe([[.22,0],[.1,.45],[.14,.6],[0,.68]],10),[1,.8,.45],4,1.1),head:obj(sphere(.11,10),[1,.9,.65],4,1.3),halo:obj(torus(.16,.012,20,4),[1,.8,.4],4,2),light:{p:[0,0,0],c:[0,0,0],f:3}};lights.push(elior.light);
+const eliorParts=[elior.body,elior.head,elior.halo,...elior.w];setOn(eliorParts,false);
+
+const statics=Object.values(batches).map(b=>({mesh:mesh(b.d),color:b.color,mat:b.mat,glow:b.glow,m:M.id()}));
+/* bake moon shadows once (architecture only) */
+gl.bindFramebuffer(gl.FRAMEBUFFER,smF);gl.viewport(0,0,2048,2048);gl.enable(gl.DEPTH_TEST);gl.clear(gl.DEPTH_BUFFER_BIT);gl.useProgram(depthP.p);gl.uniformMatrix4fv(depthP.u.VP,false,LVP);
+for(const s of statics){if(s.mat===6)continue;gl.uniformMatrix4fv(depthP.u.Md,false,s.m);gl.bindVertexArray(s.mesh.vao);gl.drawArrays(gl.TRIANGLES,0,s.mesh.n)}
+/* dust, ash and embers */
+const NP=900,part=new Float32Array(NP*4);for(let i=0;i<NP;i++)part.set([rnd(-14,14),rnd(0,12),rnd(-60,16),i<90?1:0],i*4);
+const pvao=gl.createVertexArray();gl.bindVertexArray(pvao);const pbuf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,pbuf);gl.bufferData(gl.ARRAY_BUFFER,part,gl.DYNAMIC_DRAW);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,4,gl.FLOAT,false,16,0);gl.bindVertexArray(null);
+
+/* ---------- audio (all synthesised) ---------- */
+let AC=null,out,verb,noiseBuf,amb={};
+function initAudio(){if(AC){AC.resume();return}const C=window.AudioContext||window.webkitAudioContext;if(!C)return;AC=new C();
+ out=AC.createGain();out.gain.value=opt.vol;const comp=AC.createDynamicsCompressor();out.connect(comp);comp.connect(AC.destination);
+ const ir=AC.createBuffer(2,AC.sampleRate*4,AC.sampleRate);for(let c=0;c<2;c++){const d=ir.getChannelData(c);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,3)}
+ verb=AC.createConvolver();verb.buffer=ir;const vg=AC.createGain();vg.gain.value=.55;verb.connect(vg);vg.connect(out);
+ noiseBuf=AC.createBuffer(1,AC.sampleRate*3,AC.sampleRate);const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+ const loop=(f,type,q,vol)=>{const s=AC.createBufferSource();s.buffer=noiseBuf;s.loop=true;const fl=AC.createBiquadFilter();fl.type=type;fl.frequency.value=f;fl.Q.value=q;const g=AC.createGain();g.gain.value=vol;s.connect(fl);fl.connect(g);g.connect(out);g.connect(verb);s.start();return{g,fl}};
+ amb.wind=loop(320,'bandpass',1.4,.05);
+ amb.drone=AC.createGain();amb.drone.gain.value=.045;amb.drone.connect(out);for(const f of[41.2,41.6,61.9]){const o=AC.createOscillator();o.type='sawtooth';o.frequency.value=f;const lp=AC.createBiquadFilter();lp.frequency.value=140;o.connect(lp);lp.connect(amb.drone);o.start()}
+ amb.tense=AC.createGain();amb.tense.gain.value=0;amb.tense.connect(verb);amb.tense.connect(out);for(const f of[110,116.5,164.8,233]){const o=AC.createOscillator();o.type='sawtooth';o.frequency.value=f;const lp=AC.createBiquadFilter();lp.frequency.value=600;o.connect(lp);lp.connect(amb.tense);o.start()}}
+/* positional routing: pan and loudness from the listener */
+function dest(pos){const g=AC.createGain();let node=g;if(pos){const dx=pos[0]-P.x,dz=pos[1]-P.z,d=Math.hypot(dx,dz),pan=AC.createStereoPanner();pan.pan.value=clamp((dx*Math.cos(P.yaw)-dz*Math.sin(P.yaw))/(d+1),-1,1);const lp=AC.createBiquadFilter();const front=(-dx*Math.sin(P.yaw)-dz*Math.cos(P.yaw))/(d||1);lp.frequency.value=front<0?2200:12000;g.gain.value=1/(1+d*.09);g.connect(lp);lp.connect(pan);node=pan}node.connect(out);node.connect(verb);return g}
+function tone(f,dur,vol,type='sine',pos,attack=.01,bend=1){if(!AC)return;const t=AC.currentTime,o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(f*bend,t+dur);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+attack);g.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(g);g.connect(dest(pos));o.start(t);o.stop(t+dur+.05)}
+function noise(dur,freq,vol,pos,type='bandpass',q=1,attack=.01){if(!AC)return;const t=AC.currentTime,s=AC.createBufferSource(),f=AC.createBiquadFilter(),g=AC.createGain();s.buffer=noiseBuf;f.type=type;f.frequency.value=freq;f.Q.value=q;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+attack);g.gain.exponentialRampToValueAtTime(.0001,t+dur);s.connect(f);f.connect(g);g.connect(dest(pos));s.start(t,Math.random()*(2.9-Math.min(dur,2)));s.stop(t+dur+.05)}
+const sfx={
+ bell:(p,f=147,v=.25)=>[1,2.02,2.4,3.01,4.2].forEach((m,i)=>tone(f*m,6-i*.9,v/(i+1),'sine',p)),
+ step:(run,carpet)=>{noise(.09,carpet?260:700+rnd(-150,150),run?.22:.11,null,'lowpass');noise(.03,2400,carpet?.01:.035)},
+ scrape:p=>{noise(1.1,520,.5,p,'bandpass',7,.15);noise(1,160,.3,p)},
+ wings:p=>{for(let i=0;i<4;i++)setTimeout(()=>noise(.45,220,.6,p,'lowpass',1,.18),i*520)},
+ whisper:p=>{for(let i=0;i<7;i++)setTimeout(()=>noise(rnd(.08,.25),rnd(1500,3600),.09,p,'bandpass',5,.04),i*150)},
+ voice:(p,base,n=1)=>{for(let k=0;k<n;k++)for(let i=0;i<4;i++)setTimeout(()=>{tone(base*(1+k*.26)*rnd(.9,1.12),.34,.07/n+.02,'sawtooth',p,.08,rnd(.9,1.08))},i*240+k*90)},
+ choir:(p,v=.03)=>{for(const f of[146.8,220,293.7,349.2])for(const d of[-1.2,1.2])tone(f+d,7,v,'triangle',p,2.5)},
+ chime:()=>[523,659,784].forEach((f,i)=>setTimeout(()=>tone(f,2.2,.1),i*140)),
+ grind:p=>{noise(3,190,.6,p,'bandpass',4,.4);tone(55,3,.12,'sawtooth',p,.5,.8)},
+ boom:()=>{tone(48,2.5,.5,'sine',null,.02,.5);noise(1.5,90,.5,null,'lowpass')},
+ heart:v=>{tone(58,.14,v);setTimeout(()=>tone(48,.16,v*.7),220)},
+ piano:()=>{const f=[220,261.6,311.1,329.6,415.3][Math.random()*5|0];tone(f,4,.05,'triangle')}
+};
+
+/* ---------- state ---------- */
+const SYM=['Eye','Flame','Wheel','Key','Crown','Star'],GLYPH=['👁','🔥','☸','🗝','♛','✦'],SOL=[0,1,3];
+const fresh=()=>({stage:0,x:0,z:12,yaw:0,faith:30,fear:10,items:[],journal:[],read:{},rings:[2,4,5],choices:{},braziers:[false,false]});
+let S=fresh();
+const P={x:0,z:12,y:1.7,yaw:0,pitch:0,vx:0,vz:0,stam:1,crouch:false,lamp:false,hidden:null,bob:0};
+let mode='menu',time=0,keys={},run=false,move=[0,0],timers=[],praying=0,passage=null,blind=0,white=0,black=0,shake=0,flicker=0,prayCd=0;
+const after=(s,f)=>timers.push({t:s,f});
+const has=i=>S.items.includes(i);
+function note(t){if(!S.journal.includes(t)){S.journal.push(t);toast('Journal updated')}}
+const fear=v=>S.fear=clamp(S.fear+v,0,100),faith=v=>S.faith=clamp(S.faith+v,0,100);
+let subQ=[],subT=0;
+function say(who,text,dur){subQ.push({who,text,dur:dur||2+text.length*.055})}
+let toastT=0,toastMsg='';function toast(t){toastMsg=t;toastT=2.5}
+const OBJ=['Find a source of light','Speak with the small light','Find the prayer book in the west chapel','Set the three rings in the east. Read the inscriptions first','Go north toward the sanctuary gate','Light both sanctuary braziers. Do not let it take you','Pass through the gate',''];
+function save(){S.x=P.x;S.z=P.z;S.yaw=P.yaw;const ok=store.set('bna-save',S);toast(ok?'Saved':'Could not save on this device')}
+
+/* ---------- panels ---------- */
+function screen(el,html,btns){el.innerHTML=html;for(const[label,fn]of btns){const b=document.createElement('button');b.textContent=label;b.onclick=()=>{initAudio();fn()};el.appendChild(b)}el.style.display='flex';el.scrollTop=0}
+function panel(html,btns){mode='panel';keys={};move=[0,0];run=false;document.exitPointerLock&&document.exitPointerLock();screen($('panel'),html,btns)}
+function resume(){$('panel').style.display='none';mode='play';lock()}
+function lock(){if(!isTouch&&cv.requestPointerLock){try{const r=cv.requestPointerLock();r&&r.catch&&r.catch(()=>{})}catch(e){}}}
+function choose(title,text,opts){panel(`<h2>${title}</h2><p>${text}</p>`,opts.map(([l,f])=>[l,()=>{resume();f&&f()}]))}
+const entries=a=>a.map(t=>`<div class="entry">${t}</div>`).join('');
+function showJournal(){panel(`<h2>Journal</h2><p><i>Observations, not verdicts.</i></p>${entries(S.journal.length?S.journal:['Nothing yet.'])}`,[['Close',resume]])}
+const ITEMS={lantern:['🏮 Lantern','An old brass lamp, already warm. Lights your way, and makes you easier to see.'],book:['📖 Prayer book','Water-stained. Hold Pray to recite a passage: it can show what is hidden or push a presence back.'],feather:['🪶 Black feather','Its barbs grow the wrong way, toward the quill.']};
+function showInv(){panel(`<h2>Items</h2>${entries(S.items.length?S.items.map(i=>`<b>${ITEMS[i][0]}</b><br>${ITEMS[i][1]}`):['You carry nothing.'])}<p>Faith ${S.faith|0} · Fear ${S.fear|0}</p>`,[['Close',resume],...(has('book')?[['Open prayer book',showBook]]:[])])}
+const PASS=[['Lamp','“Thy word is a lamp unto my feet, and a light unto my path.” (Psalm 119:105, KJV)','Reveals what has been altered.'],['Shelter','“He shall cover thee with his feathers, and under his wings shalt thou trust.” (Psalm 91:4, KJV)','Calms fear and drives a presence back.'],['Testing','“Believe not every spirit, but try the spirits whether they are of God.” (1 John 4:1, KJV)','Shows what a voice is hiding.']];
+function showBook(){panel(`<h2>Prayer Book</h2>${entries(PASS.map(p=>`<b>${p[0]}</b><br>${p[1]}<br><i>${p[2]}</i>`))}`,[...PASS.map((p,i)=>['Choose: '+p[0],()=>{passage=i;resume();toast('Now hold Pray (or P)')}]),['Close',resume]])}
+function settings(back){const rows=[['sens','Look sensitivity',.3,2.5,.1],['vol','Volume',0,1,.05],['bright','Brightness',.6,1.8,.05],['quality','Graphics (0 low, 2 high)',0,2,1],['bob','Camera motion',0,1,.1],['distort','Fear distortion',0,1,.1],['subs','Subtitles (0 off, 1 on)',0,1,1],['flash','Flashes (0 reduced, 1 normal)',0,1,1],['marks','Objective markers (0 off, 1 on)',0,1,1]];
+ screen($('panel'),'<h2>Settings</h2>'+rows.map(([k,l,a,b,s])=>`<label class="row">${l}<input type="range" id="o_${k}" min="${a}" max="${b}" step="${s}" value="${opt[k]}"></label>`).join(''),[['Done',back]]);
+ for(const[k]of rows)$('o_'+k).oninput=e=>{opt[k]=+e.target.value;store.set('bna-opt',opt);if(k==='quality')resize();if(k==='vol'&&out)out.gain.value=opt.vol}}
+const CONTROLS=isTouch?'Left half of the screen: move. Right half: look. Buttons: Use, Lamp, Run, Crouch, Pray.':'WASD move · mouse look (drag if the cursor is not captured) · Shift run · C crouch · E or click interact · F lantern · P hold to pray · B prayer book · Tab items · J journal · Esc pause';
+function pause(){panel('<h2>Paused</h2>',[['Resume',resume],['Save game',()=>{if(S.stage===5){toast('No saving while it hunts you')}else save();resume()}],['Prayer book',()=>has('book')?showBook():(resume(),toast('You have no prayer book yet'))],['Settings',()=>settings(pause)],['Controls',()=>screen($('panel'),`<h2>Controls</h2><p>${CONTROLS}</p>`,[['Back',pause]])],['Main menu',menu]])}
+function menu(){mode='menu';subQ=[];timers=[];$('sub').innerHTML='';$('panel').style.display='none';document.exitPointerLock&&document.exitPointerLock();
+ const s=store.get('bna-save');screen($('menu'),'<h1>BE NOT AFRAID</h1><p><i>Not everything that comes from Heaven was sent by God.</i></p><p style="font-size:13px;opacity:.7">Night 1 · The Silent Cathedral. Best with headphones.</p>',
+ [['New game',newGame],...(s&&s.stage<7?[['Continue',()=>load(s)]]:[]),['Settings',()=>{$('menu').style.display='none';settings(()=>{$('panel').style.display='none';menu()})}],['Credits',()=>screen($('menu'),'<h2>Credits</h2><p>Design brief: you. Code, procedural art and synthesised sound: written by Claude. Scripture: King James Version. No third-party assets.</p>',[['Back',menu]])]])}
+
+/* ---------- flow ---------- */
+function applyWorld(){const st=S.stage;lantern.on=!has('lantern');setOn(bookParts,!has('book'));
+ elior.on=st>=1&&st<5;setOn(eliorParts,elior.on);if(!elior.on)elior.light.c=[0,0,0];
+ comf.on=false;setOn(comfParts,false);comf.light.c=[0,0,0];
+ braziers.forEach((b,i)=>{b.lit=S.braziers[i];b.fire.on=b.lit;b.light.c=b.lit?[4,2,.5]:[0,0,0]});
+ exitDoor.on=st===4||st===5;exitLight.c=exitDoor.on?[4,3,1.6]:[0,0,0];
+ gateOpen=st>=6?1:0;gateCol.on=st<6;seraph.on=false;setOn(seraph.w,false);seraph.body.on=seraph.head.on=false;seraph.light.c=[0,0,0];
+ Object.assign(moverState,{x:5.6,z:-20,n:st>=4?3:0,gone:st>=5,seen:false});mover.on=!moverState.gone;
+ if(st===5)startHunt()}
+let gateOpen=0;const moverState={x:5.6,z:-20,n:0,gone:false,seen:false};
+function reset(){subQ=[];subT=0;timers=[];praying=0;black=0;white=0;blind=0;keys={};P.hidden=null;P.crouch=false;P.vx=P.vz=0;P.stam=1;boothDone=false;intervened=false}
+function load(s){reset();S=Object.assign(fresh(),s);P.x=S.x;P.z=S.z;P.yaw=S.yaw;P.pitch=0;P.lamp=has('lantern');$('menu').style.display='none';mode='play';applyWorld();lock()}
+function newGame(){reset();S=fresh();applyWorld();$('menu').style.display='none';mode='intro';introT=0;introStep=0;P.x=0;P.z=12;P.yaw=0;P.lamp=false}
+let introT=0,introStep=0;
+const intro=[[0,()=>sfx.bell(null,98,.4)],[3.5,()=>{sfx.whisper();say('A quiet voice','Be not afraid.',2.6)}],[6,()=>sfx.choir(null,.015)],[10,()=>{sfx.boom();shake=1}],
+[12,()=>{sfx.wings([0,-10]);seraph.on=true;setOn(seraph.w,true);seraph.body.on=seraph.head.on=true}],[15.5,()=>{sfx.voice([0,-10],196,3);say('The six-winged figure','I have been sent to guide you.',3.5)}],
+[20,()=>{sfx.whisper([0,18]);say('A voice behind you','Do not listen to it.',3)}],[22.5,()=>{sfx.bell([-10,-30]);sfx.bell([10,-30],185);sfx.boom();shake=1;flicker=2}]];
+function endIntro(){seraph.on=false;setOn(seraph.w,false);seraph.body.on=seraph.head.on=false;seraph.light.c=[0,0,0];mode='play';P.pitch=0;P.y=1.7;black=0;subQ=[];subT=0;toast('BE NOT AFRAID');$('menu').style.display='none';
+ say('',isTouch?'Left side to move, right side to look. Something glows on the floor ahead.':'WASD to move, mouse to look. Something glows on the floor ahead.',5);save()}
+
+function talkElior(){choose('A small light','It folds its wings and keeps its face half turned. “You woke. Good. The tall one above is gone for now. There is a book in the west chapel. You will need it before you believe anything said in this place.”',[
+ ['“Who are you?”',()=>{S.choices.elior='asked';say('Elior','Elior. I was here before the candles.');note('The small light calls itself Elior. It said it was here before the candles. It did not say why.');afterElior()}],
+ ['“I will trust you.”',()=>{S.choices.elior='trusted';say('Elior','Not yet. Trust what I say when you have checked it.');note('Elior told me not to trust it until I had checked what it says.');afterElior()}],
+ ['“I do not trust you.”',()=>{S.choices.elior='doubted';faith(3);say('Elior','Good. Keep that. Only do not let it make you cruel.');note('I told Elior I did not trust it. It said: keep that.');afterElior()}]])}
+function afterElior(){if(S.stage===1){S.stage=has('book')?3:2;save()}}
+
+const INS={chapel:['Chapel inscription','THE OUTERMOST WHEEL KEEPS WATCH. SET IT TO THE <b>EYE 👁</b>.'],tomb:['Tomb slab','WITHIN THE WATCH, A FIRE THAT DOES NOT CONSUME. THE MIDDLE WHEEL BEARS THE <b>FLAME 🔥</b>.'],statue:['Plinth inscription','AT THE HEART, ONLY WHAT OPENS. THE INMOST WHEEL BEARS THE <b>KEY 🗝</b>.'],booth:['Gilded tablet','AT THE HEART, SET THE <b>CROWN ♛</b>. REST, AND QUESTION NOTHING.']};
+function readIns(id){const[t,x]=INS[id];S.read[id]=true;note(`${t}: ${x}`);if(S.read.statue&&S.read.booth)note('Two inscriptions disagree about the inmost wheel. One of them has been tampered with.');
+ panel(`<h2>${t}</h2><p>${x}</p>${S.read.revealed&&id==='booth'?'<p style="color:#ffb27a">Under your prayer, the gilding shows scratches: a KEY was gouged out and the crown cut over it.</p>':''}`,[['Close',resume]])}
+function ringPanel(){if(!has('book'))return toast('The rings will not turn. Something is missing: a book?');
+ const names=['Outer','Middle','Inmost'];panel(`<h2>The Three Wheels</h2><p>Set each wheel's symbol at the top, then wake the mechanism.</p>${S.rings.map((v,i)=>`<p>${names[i]} wheel: <b>${GLYPH[v]} ${SYM[v]}</b></p>`).join('')}`,
+ [...names.map((n,i)=>['Turn '+n.toLowerCase()+' wheel',()=>{S.rings[i]=(S.rings[i]+1)%6;sfx.grind([13,-30]);ringPanel()}]),['Wake the mechanism',()=>{resume();tryRings()}],['Step back',resume]])}
+function tryRings(){if(S.rings.every((v,i)=>v===SOL[i])){S.stage=4;faith(12);sfx.chime();sfx.boom();sfx.bell([0,-58]);shake=1;exitDoor.on=true;exitLight.c=[4,3,1.6];note('The wheels accepted Eye, Flame, Key. Light returned to the north, and a second door I had not seen is now open in the east wall.');say('Elior','Listen. Whatever waits to the north will sound kind.');save()}
+ else{fear(22);flicker=3;sfx.boom();sfx.whisper([13,-30]);faith(-4);S.rings=[2,4,5];say('Many whispers','Wrong. Wrong. Wrong.');toast('The wheels spin back');note('A wrong setting made the candles gutter and the wheels reset.')}}
+
+function meetComforter(){comf.x=0;comf.z=-50;comf.on=true;comf.spread=.12;setOn(comfParts,true);mode='scene';sceneT=0;keys={};move=[0,0];document.exitPointerLock&&document.exitPointerLock();sfx.choir([0,-50],.04);say('The shining figure','Be not afraid.',2.8);after(3,()=>{flicker=1.5;sfx.wings([0,-50]);comf.unfold=true});
+ after(6,()=>{sfx.voice([0,-50],130,5);say('Many voices at once','BE NOT AFRAID.',3)});after(9.5,comfAsk)}
+let sceneT=0;
+$('skip').onclick=()=>{initAudio();$('skip').style.display='none';
+ if(mode==='intro'){endIntro();lock()}
+ else if(mode==='scene'){timers=[];subQ=[];subT=0;$('sub').innerHTML='';flicker=0;comf.unfold=true;comf.spread=1;P.yaw=Math.atan2(-(comf.x-P.x),-(comf.z-P.z));P.pitch=.08;comf.yaw=Math.atan2(P.x-comf.x,P.z-comf.z);comfAsk()}};
+function comfAsk(){const opts=[['“Show me the way out.”',()=>{S.choices.comforter='followed';faith(-6);sfx.voice([0,-50],174,2);say('The Comforter','You have suffered enough. The eastern door. Sunlight. Go and rest.',5);after(5,startHunt)}],
+ ['“Why should I believe you?”',()=>{S.choices.comforter='questioned';faith(4);say('The Comforter','Why are you frightened? Did the little one teach you to be?',4.5);note('The shining figure knew about Elior. It answered my question with a question.');after(4.5,startHunt)}]];
+ if(S.read.booth&&S.read.statue)opts.push(['“You cut the crown over the key.”',()=>{S.choices.comforter='exposed';faith(15);sfx.boom();shake=1;say('The Comforter','...Clever little thing. Then be afraid.',4);note('When I named the altered tablet, the figure stopped pretending.');after(3.5,startHunt)}]);
+ note('A winged figure with a beautiful face told me not to be afraid. Its feathers move against the grain.');choose('The Comforter','Its face is gentle. Its halo stutters. Its feathers ripple from the tips inward, the wrong way.',opts)}
+
+/* ---------- enemy AI ---------- */
+const AI={state:'patrol',t:0,target:0,last:[0,0],seeT:0,cd:0};
+const WAY=[[0,-50],[0,-24],[-12,-9],[0,0],[12,-20],[5,-44],[-12,-36],[-6,-53]];
+let boothDone=false,intervened=false;
+function startHunt(){S.stage=5;mode='play';$('panel').style.display='none';comf.on=true;comf.spread=1;comf.x=0;comf.z=-36;setOn(comfParts,true);AI.state='recover';AI.t=6;AI.seeT=0;AI.target=1;
+ if(Math.hypot(P.x-comf.x,P.z-comf.z)<10){comf.x=12;comf.z=-50}
+ sfx.boom();say('Elior (faint)','It is blind to what it cannot see and hear. Crouch. Hide in the booths. Light the two fires by the gate.',7);store.set('bna-save',Object.assign({},S,{x:0,z:-22,yaw:0}))}
+function los(ax,az,bx,bz,eyeH){for(const c of colliders){if(!c.on||c.h<eyeH)continue;let t0=0,t1=1,ok=true;for(const[a,d,mn,mx]of[[ax,bx-ax,c.x-c.hx,c.x+c.hx],[az,bz-az,c.z-c.hz,c.z+c.hz]]){if(Math.abs(d)<1e-6){if(a<mn||a>mx){ok=false;break}}else{let u=(mn-a)/d,v=(mx-a)/d;if(u>v)[u,v]=[v,u];t0=Math.max(t0,u);t1=Math.min(t1,v);if(t0>t1){ok=false;break}}}if(ok)return false}return true}
+function collide(o,r){for(const c of colliders){if(!c.on)continue;const nx=clamp(o.x,c.x-c.hx,c.x+c.hx),nz=clamp(o.z,c.z-c.hz,c.z+c.hz),dx=o.x-nx,dz=o.z-nz,d=Math.hypot(dx,dz);
+ if(d<r){if(d>1e-4){o.x=nx+dx/d*r;o.z=nz+dz/d*r}else{const px=c.hx+r-Math.abs(o.x-c.x),pz=c.hz+r-Math.abs(o.z-c.z);if(px<pz)o.x+=Math.sign(o.x-c.x||1)*px;else o.z+=Math.sign(o.z-c.z||1)*pz}}}}
+/* grid path-finding so it walks around walls and pews */
+const GX=32,GZ=74,gi=(x,z)=>clamp(Math.floor(x+16),0,GX-1)+GX*clamp(Math.floor(z+57),0,GZ-1);let grid=null;
+function buildGrid(){grid=new Uint8Array(GX*GZ);for(let i=0;i<GX;i++)for(let j=0;j<GZ;j++){const x=i-15.5,z=j-56.5;grid[i+GX*j]=colliders.some(c=>c.on&&Math.abs(x-c.x)<c.hx+.2&&Math.abs(z-c.z)<c.hz+.2)?1:0}}
+function path(tx,tz){if(!grid)buildGrid();const goal=gi(tx,tz),start=gi(comf.x,comf.z);if(goal===start||los(comf.x,comf.z,tx,tz,.8))return[tx,tz];
+ const prev=new Int32Array(GX*GZ).fill(-1),q=[goal];prev[goal]=goal;for(let h=0;h<q.length;h++){const c=q[h];if(c===start)break;const i=c%GX,j=c/GX|0;for(const[a,b]of[[1,0],[-1,0],[0,1],[0,-1]]){const x=i+a,z=j+b;if(x<0||z<0||x>=GX||z>=GZ)continue;const n=x+GX*z;if(prev[n]<0&&(!grid[n]||n===start)){prev[n]=c;q.push(n)}}}
+ const n=prev[start];return n<0?[tx,tz]:[n%GX-15.5,(n/GX|0)-56.5]}
+function canSee(){const dx=P.x-comf.x,dz=P.z-comf.z,d=Math.hypot(dx,dz);if(P.hidden)return false;const range=(P.lamp?19:11)*(P.crouch?.6:1);if(d>range)return false;
+ const facing=(dx*Math.sin(comf.yaw)+dz*Math.cos(comf.yaw))/(d||1);if(facing<.25&&d>2.5)return false;return los(comf.x,comf.z,P.x,P.z,P.crouch?1.1:1.8)}
+function hear(x,z,loud){if(S.stage!==5||AI.state==='pursue'||AI.state==='recover'||P.hidden)return;if(Math.hypot(x-comf.x,z-comf.z)<loud){AI.state='investigate';AI.last=[x,z];AI.t=8}}
+function updateAI(dt){const see=canSee(),d=Math.hypot(P.x-comf.x,P.z-comf.z);AI.t-=dt;AI.seeT=clamp(AI.seeT+(see?dt*(d<6?2.2:1):-dt*.7),0,1.2);
+ if(see&&AI.seeT>.8&&AI.state!=='recover'&&AI.state!=='pursue'){AI.state='pursue';sfx.voice([comf.x,comf.z],98,4);say('The Comforter',['Come with me.','I know the way out.','Why are you frightened?'][Math.random()*3|0],2.5);fear(12)}
+ let goal=null,sp=1.7;
+ if(AI.state==='patrol'){goal=WAY[AI.target];if(Math.hypot(goal[0]-comf.x,goal[1]-comf.z)<1.2){AI.target=(AI.target+(Math.random()<.3?3:1))%WAY.length;AI.state='observe';AI.t=rnd(1.5,3.5)}}
+ else if(AI.state==='observe'){comf.yaw+=dt*1.2;if(AI.t<0)AI.state='patrol'}
+ else if(AI.state==='investigate'){goal=AI.last;sp=2.2;if(AI.t<0||Math.hypot(goal[0]-comf.x,goal[1]-comf.z)<1.3){AI.state='search';AI.t=7}}
+ else if(AI.state==='pursue'){if(see){AI.last=[P.x,P.z];AI.t=2}goal=AI.last;sp=3.6;if(!see&&AI.t<0){AI.state='search';AI.t=8;sfx.whisper([comf.x,comf.z])}}
+ else if(AI.state==='search'){comf.yaw+=dt*1.6;goal=[AI.last[0]+Math.sin(time*.9)*3,AI.last[1]+Math.cos(time*.9)*3];sp=1.3;if(AI.t<0)AI.state='patrol'}
+ else if(AI.t<0)AI.state='patrol';
+ if(goal){const w=path(goal[0],goal[1]),dx=w[0]-comf.x,dz=w[1]-comf.z,l=Math.hypot(dx,dz);if(l>.1){comf.x+=dx/l*sp*dt;comf.z+=dz/l*sp*dt;if(AI.state!=='search')comf.yaw=Math.atan2(dx,dz);collide(comf,.35)}}
+ if(see&&d<1.3&&AI.state!=='recover'){if(!intervened&&S.choices.elior){intervened=true;AI.state='recover';AI.t=6;comf.x=0;comf.z=P.z<-28?-2:-50;white=opt.flash?1:.4;sfx.chime();say('Elior','Run. I can only do that once.',4);note('Elior pulled it away from me, once.')}else caught('Its wings close around you. It is very warm, and it does not let go.')}
+ if(boothDone===false&&P.hidden&&AI.state!=='pursue'){boothDone=true;const b=P.hidden;AI.state='recover';AI.t=40;comf.x=b.x-Math.sign(b.x)*2.6;comf.z=b.z;comf.yaw=Math.atan2(b.x-comf.x,0);boothEvent()}}
+function boothEvent(){say('The Comforter, outside','I know you are in there.',3);after(3.5,()=>{sfx.whisper();say('The same voice, inside the booth','Don’t open it. I’m in here with you.',4)});
+ after(8,()=>choose('In the dark','The same voice outside and in. Something breathes beside your ear.',[
+ ['Open the door',()=>{S.choices.booth='opened';caught('The door swings open onto the face that was waiting.')}],
+ ['Pray without a sound',()=>{S.choices.booth='prayed';faith(8);fear(-15);sfx.chime();say('','Both voices stop. Footsteps move away.',4);note('In the booth, both voices stopped when I prayed. Neither was on my side of the door after that.');AI.t=2;comf.x=0;comf.z=-4}],
+ ['Stay perfectly still',()=>{S.choices.booth='still';fear(14);say('','Minutes pass. The breathing beside you was your own. Was it?',4);AI.t=2;comf.x=0;comf.z=-4}]]))}
+function caught(text){mode='dead';keys={};sfx.boom();sfx.voice(null,70,5);black=1;after(1.2,()=>panel(`<h2>Taken</h2><p>${text}</p>`,[['Return to checkpoint',()=>{const s=store.get('bna-save');$('panel').style.display='none';load(s||S)}],['Main menu',menu]]))}
+function finish(){S.stage=7;mode='panel';white=0;sfx.choir(null,.05);
+ panel('<h2>The Inner Sanctuary</h2><p>The gate grinds shut behind you. Elior stands before the altar. Under the golden wheel its shadow has two wings, and one of them is black.</p><p>“There are six more nights,” it says. “At the end there is a door that only a living person can open. I should have told you that first. Will you still walk with me?”</p>',
+ [['Walk with Elior',()=>ending('walked')],['Walk beside it, and keep checking',()=>{faith(5);ending('watchful')}],['Walk alone',()=>ending('alone')]])}
+function ending(c){S.choices.trust=c;note('Revelation: a door at the end needs a living person to open it. Elior admits it left this out.');store.set('bna-night1',S.choices);save();
+ const lines={walked:'Elior does not thank you. It looks at the floor for a long time.',watchful:'“Yes,” Elior says. “That is the right way to walk with me.”',alone:'Elior lets you pass. Its light follows anyway, a long way back.'};
+ screen($('panel'),`<h1>NIGHT 1 SURVIVED</h1><p>${lines[c]}</p><p>Faith ${S.faith|0} · Fear ${S.fear|0}</p><p style="opacity:.7;font-size:14px">Your choices are saved on this device. Nights 2 to 7 and the four endings are not built yet.</p>`,[['Read the journal',()=>{screen($('panel'),'<h2>Journal</h2>'+entries(S.journal),[['Main menu',menu]])}],['Main menu',menu]])}
+
+/* ---------- interaction ---------- */
+function targets(){const t=[],st=S.stage;const add_=(x,y,z,label,fn,r=2.6)=>t.push({x,y,z,label,fn,r});
+ if(!has('lantern'))add_(1.1,.2,8.5,'Take the lantern',()=>{S.items.push('lantern');lantern.on=false;P.lamp=true;sfx.chime();note('I woke on the floor of a cathedral with no memory of coming here. A lantern was waiting beside me.');S.stage=has('book')?3:1;elior.on=true;setOn(eliorParts,true);say('A small voice','Over here. Quietly.',3);save()});
+ if(elior.on&&!S.choices.elior&&st<4)add_(elior.x,1.3,elior.z,'Speak with the small light',talkElior,3);
+ if(!has('book'))add_(-12.5,1.3,-21,'Take the prayer book',()=>{S.items.push('book');setOn(bookParts,false);passage=0;sfx.chime();note('Found a prayer book on the chapel lectern.');if(S.stage<3)S.stage=3;say('','Choose a passage from your prayer book, then hold Pray.',5);save()});
+ for(const q of plaques)add_(q.p[0],q.p[1],q.p[2],'Read the inscription',()=>readIns(q.id));
+ if(st<4)add_(MECH.x,2.4,MECH.z,'Turn the three wheels',ringPanel,3.4);
+ if(st===5)braziers.forEach((b,i)=>{if(!b.lit)add_(b.x,1.3,b.z,'Light the brazier (loud)',()=>{b.lit=S.braziers[i]=true;b.fire.on=true;b.light.c=[4,2,.5];sfx.bell([b.x,b.z],220);noise(1.5,400,.5,[b.x,b.z]);AI.cd=0;hear(b.x,b.z,60);
+   if(braziers.every(v=>v.lit)){S.stage=6;gateCol.on=false;grid=null;sfx.grind([0,-58]);sfx.choir([0,-70],.06);AI.state='recover';AI.t=5;say('Elior','The gate. Now.',3)}else say('','One fire burns. It heard that.',3)})});
+ for(const b of booths)add_(b.x-Math.sign(b.x)*.95,1.4,b.z,P.hidden===b?'Step out':'Hide in the confession booth',()=>{if(P.hidden===b){P.hidden=null;P.x=b.x-Math.sign(b.x)*1.6;P.z=b.z}else{const seen=S.stage===5&&canSee();P.hidden=b;P.x=b.x;P.z=b.z;P.yaw=Math.sign(b.x)*1.5708;sfx.scrape([b.x,b.z]);if(seen)caught('It watched you go in. The door was never going to hold.')}});
+ return t}
+let focus=null;
+function findFocus(){focus=null;let best=.8;const f=[-Math.sin(P.yaw)*Math.cos(P.pitch),Math.sin(P.pitch),-Math.cos(P.yaw)*Math.cos(P.pitch)];
+ for(const t of targets()){if(P.hidden){if(t.label==='Step out')focus=t;continue}const d=[t.x-P.x,t.y-P.y,t.z-P.z],l=Math.hypot(...d),h=Math.hypot(d[0],d[2]);if(h>t.r)continue;const dp=dot(d,f)/l;if(dp>best){best=dp;focus=t}}}
+function act(a){
+ if(a==='pause'&&mode==='play')return pause();if(mode!=='play')return;
+ if(a==='use'){findFocus();focus&&focus.fn()}
+ else if(a==='lantern'){if(has('lantern')){P.lamp=!P.lamp;noise(.05,3000,.1)}}
+ else if(a==='crouch')P.crouch=!P.crouch;else if(a==='journal')showJournal();else if(a==='inv')showInv();else if(a==='book'){has('book')?showBook():toast('You have no prayer book yet')}}
+function prayStart(){if(mode!=='play')return;if(!has('book'))return toast('You have no prayer book yet');if(prayCd>0)return toast('Your voice will not come yet');praying=.001;sfx.choir(null,.012)}
+function prayDone(){praying=0;prayCd=14;sfx.chime();const i=passage||0;
+ if(i===0){if(Math.hypot(P.x-15.2,P.z+8)<6){S.read.revealed=true;S.read.booth=true;note('By the Lamp prayer, the gilded tablet is forged: a Key was gouged out and a Crown cut over it.');say('','The gilding splits. A key shows beneath the crown.',4)}else say('','The words warm the air, but nothing altered is near.',3)}
+ else if(i===1){fear(-35);if(comf.on&&Math.hypot(P.x-comf.x,P.z-comf.z)<12){AI.state='recover';AI.t=4;const dx=comf.x-P.x,dz=comf.z-P.z,l=Math.hypot(dx,dz)||1;comf.x+=dx/l*5;comf.z+=dz/l*5;collide(comf,.4);sfx.voice([comf.x,comf.z],400,3);say('','It recoils. It will not stay back long.',3)}else say('','Your breathing slows.',3)}
+ else{faith(2);if(comf.on){say('','For a moment its shadow falls toward the light instead of away.',4);note('Testing prayer: the Comforter’s shadow falls toward the light.')}else if(elior.on){say('','Elior’s light holds steady, but one wing casts no shadow at all.',4);note('Testing prayer: Elior’s light held, but one of its wings cast no shadow.')}else say('','Nothing answers.',3)}}
+
+/* ---------- input ---------- */
+const BIND={KeyE:'use',KeyF:'lantern',KeyC:'crouch',ControlLeft:'crouch',KeyJ:'journal',Tab:'inv',KeyB:'book',Escape:'pause'};
+addEventListener('keydown',e=>{if(e.code==='Tab')e.preventDefault();if(mode==='panel'){if(e.code==='Escape'&&S.stage<7&&$('panel').style.display!=='none'&&$('panel').querySelector('h2')?.textContent==='Paused')resume();return}keys[e.code]=true;if(e.repeat)return;if(e.code==='KeyP')prayStart();else if(BIND[e.code])act(BIND[e.code])});
+addEventListener('keyup',e=>{keys[e.code]=false;if(e.code==='KeyP')praying=0});
+document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockElement&&mode==='play'&&!isTouch)pause()});
+const look=(dx,dy,k)=>{if(mode!=='play')return;P.yaw-=dx*k*opt.sens;P.pitch=clamp(P.pitch-dy*k*opt.sens,-1.45,1.45)};
+addEventListener('mousemove',e=>{if(document.pointerLockElement===cv)look(e.movementX,e.movementY,.0023)});
+let stickId=null,lookId=null,origin=[0,0],lastL=[0,0];
+cv.addEventListener('pointerdown',e=>{initAudio();if(mode!=='play')return;
+ if(e.pointerType==='mouse'){if(document.pointerLockElement===cv){if(e.button===0)act('use')}else{lookId=e.pointerId;lastL=[e.clientX,e.clientY];lock()}return}
+ if(e.clientX<innerWidth*.45&&stickId===null){stickId=e.pointerId;origin=[e.clientX,e.clientY];const s=$('stick');s.style.display='block';s.style.left=origin[0]+'px';s.style.top=origin[1]+'px'}else if(lookId===null){lookId=e.pointerId;lastL=[e.clientX,e.clientY]}});
+addEventListener('pointermove',e=>{if(e.pointerId===stickId){const dx=clamp((e.clientX-origin[0])/45,-1,1),dy=clamp((e.clientY-origin[1])/45,-1,1);move=[dx,dy];$('stick').firstChild.style.transform=`translate(${dx*30}px,${dy*30}px)`}else if(e.pointerId===lookId&&!document.pointerLockElement){look(e.clientX-lastL[0],e.clientY-lastL[1],.0055);lastL=[e.clientX,e.clientY]}});
+const up=e=>{if(e.pointerId===stickId){stickId=null;move=[0,0];$('stick').style.display='none';$('stick').firstChild.style.transform=''}if(e.pointerId===lookId)lookId=null};
+addEventListener('pointerup',up);addEventListener('pointercancel',up);addEventListener('contextmenu',e=>e.preventDefault());
+for(const b of document.querySelectorAll('[data-a]')){const a=b.dataset.a;b.addEventListener('pointerdown',e=>{e.preventDefault();initAudio();if(a==='run')run=!run;else if(a==='pray')prayStart();else act(a)});
+ if(a==='pray')for(const ev of['pointerup','pointercancel','pointerleave'])b.addEventListener(ev,()=>praying=0)}
+
+/* ---------- update ---------- */
+let stepAcc=0,ambT=6,heartT=0,hudT='';
+function update(dt){
+ for(const q of timers.slice()){q.t-=dt;if(q.t<=0){timers.splice(timers.indexOf(q),1);q.f()}}
+ if(subT>0){subT-=dt;if(subT<=0)$('sub').innerHTML=''}else if(subQ.length){const s=subQ.shift();subT=s.dur;$('sub').innerHTML=opt.subs?(s.who?`<b>${s.who}</b><br>`:'')+s.text:''}
+ white=Math.max(0,white-dt*.8);shake=Math.max(0,shake-dt*.6);flicker=Math.max(0,flicker-dt);toastT-=dt;prayCd-=dt;
+ if(mode==='intro'){introT+=dt;while(introStep<intro.length&&introT>=intro[introStep][0])intro[introStep++][1]();
+  const k=clamp((introT-3)/5,0,1);black=introT<3?1:1-k;if(introT>4&&introT<4.6)black=1;P.y=.35+clamp((introT-20)/4,0,1)*1.35;P.pitch=introT<12?.12+Math.sin(introT*.4)*.15:clamp((introT-12.5)/2,0,1)*.55*(1-clamp((introT-21)/3,0,1));P.yaw=introT<12?Math.sin(introT*.35)*.35:0;
+  if(introT>26)endIntro();return}
+ if(mode==='scene'){sceneT+=dt;const ty=Math.atan2(-(comf.x-P.x),-(comf.z-P.z));let d=Math.atan2(Math.sin(ty-P.yaw),Math.cos(ty-P.yaw));P.yaw+=d*Math.min(1,dt*2);P.pitch+=(.08-P.pitch)*dt*2;comf.yaw=Math.atan2(P.x-comf.x,P.z-comf.z);if(comf.unfold)comf.spread=Math.min(1,comf.spread+dt*.4)}
+ if(mode!=='play')return;
+ /* movement */
+ let mx=(keys.KeyD?1:0)-(keys.KeyA?1:0)+move[0],mz=(keys.KeyS?1:0)-(keys.KeyW?1:0)+move[1];const l=Math.hypot(mx,mz);if(l>1){mx/=l;mz/=l}
+ if(praying||P.hidden){mx=mz=0}
+ const running=(keys.ShiftLeft||keys.ShiftRight||run)&&P.stam>.02&&l>.1&&!P.crouch;P.stam=clamp(P.stam+(running?-dt*.18:dt*.12),0,1);if(P.stam<.03)run=false;
+ const sp=P.crouch?1.7:running?5.4:3.1,s=Math.sin(P.yaw),c=Math.cos(P.yaw),tx=(mx*c+mz*s)*sp,tz=(-mx*s+mz*c)*sp,a=Math.min(1,dt*9);P.vx+=(tx-P.vx)*a;P.vz+=(tz-P.vz)*a;
+ if(!P.hidden){P.x+=P.vx*dt;collide(P,.38);P.z+=P.vz*dt;collide(P,.38)}
+ const v=Math.hypot(P.vx,P.vz);if(v>.5&&!P.hidden){P.bob+=dt*v*2.1;stepAcc+=dt*v;if(stepAcc>(running?2.2:1.7)){stepAcc=0;sfx.step(running,Math.abs(P.x)<1.3);if(running)hear(P.x,P.z,17);else if(!P.crouch)hear(P.x,P.z,7)}}
+ const h=(P.hidden?1.35:P.crouch?1.05:1.7)+Math.sin(P.bob*2)*.035*opt.bob*Math.min(1,v/3);P.y+=(h-P.y)*Math.min(1,dt*10);
+ if(praying){praying+=dt;if(Math.random()<dt*.8)sfx.whisper();if(praying>=3)prayDone()}
+ /* Elior drifts near the player */
+ if(elior.on){const want=S.stage===1?[1.8,3.5]:S.stage===2?[-10,-17.5]:S.stage===3?[9.5,-27]:[1.5,-42];elior.x+=(want[0]-elior.x)*Math.min(1,dt*.8);elior.z+=(want[1]-elior.z)*Math.min(1,dt*.8)}
+ /* statue moves only when unobserved */
+ if(!moverState.gone&&S.stage>=1){const dx=moverState.x-P.x,dz=moverState.z-P.z,d=Math.hypot(dx,dz),facing=(-dx*s-dz*c)/(d||1),seen=facing>.45&&d<30;
+  if(seen&&d<14)moverState.seen=true;else if(!seen&&facing<.1&&moverState.seen&&d>3&&d<26){moverState.seen=false;moverState.n++;sfx.scrape([moverState.x,moverState.z]);fear(8);
+   if(moverState.n===1){moverState.x=2;note('The stone angel with covered eyes moved while my back was turned.')}else if(moverState.n===2){moverState.x=0;moverState.z=-17}else{moverState.gone=true;mover.on=false;note('The stone angel is gone.')}}}
+ moverCol.on=!moverState.gone;moverCol.x=moverState.x;moverCol.z=moverState.z;
+ if(S.stage===4&&!comf.on&&P.z<-34&&Math.abs(P.x)<8)meetComforter();
+ if(exitDoor.on){const d=Math.hypot(P.x-15.5,P.z+40);if(d<7&&Math.random()<dt*1.4)tone(rnd(2200,3600),.18,.05,'sine',[16,-40],.02,rnd(.8,1.3));
+  if(d<6&&!S.read.exit){S.read.exit=true;note('Sunlight and birdsong behind the eastern door. But the candles beside it lean away, and the light casts no warmth.')}if(P.x>14.9&&Math.abs(P.z+40)<1.3){fear(30);caught('Past the door there is no sky. Only the painted light, and the thing that painted it.')}}
+ if(S.stage===5){updateAI(dt)}
+ if(comf.on&&S.stage===6){comf.yaw=Math.atan2(P.x-comf.x,P.z-comf.z)}
+ if(S.stage===6){gateOpen=Math.min(1,gateOpen+dt*.25);if(P.z<-62)finish()}
+ /* fear, faith, sound */
+ const near=comf.on?clamp(1-Math.hypot(P.x-comf.x,P.z-comf.z)/16,0,1):0;const lit=lights.some(q=>q.c[0]>1&&Math.hypot(q.p[0]-P.x,q.p[2]-P.z)<5);
+ fear(dt*(near*6+(!P.lamp&&!lit?1.2:0)-(lit&&near<.1?1.6:.2)));
+ if(AC){amb.tense.gain.value+=((S.stage===5?(AI.state==='pursue'?.05:near*.025):0)-amb.tense.gain.value)*dt*2;amb.wind.fl.frequency.value=320+Math.sin(time*.23)*120}
+ heartT-=dt;if(S.fear>45&&heartT<0){heartT=1.3-S.fear/160;sfx.heart(S.fear/400)}
+ ambT-=dt;if(ambT<0){ambT=rnd(7,16);const p=[P.x+rnd(-12,12),P.z+rnd(-12,12)],r=Math.random();if(r<.16)sfx.bell(p,rnd(90,190),.1);else if(r<.3)sfx.wings(p);else if(r<.45)sfx.whisper(p);else if(r<.57)sfx.choir(p,.012);else if(r<.67)sfx.piano();else if(r<.8&&S.fear>40){for(let i=0;i<4;i++)setTimeout(()=>sfx.step(false,false),i*430)}else if(r<.9&&AC){amb.drone.gain.setTargetAtTime(0,AC.currentTime,.3);amb.wind.g.gain.setTargetAtTime(0,AC.currentTime,.3);amb.drone.gain.setTargetAtTime(.045,AC.currentTime+7,2);amb.wind.g.gain.setTargetAtTime(.05,AC.currentTime+7,2)}}
+ findFocus()}
+
+/* ---------- objective markers ---------- */
+function goals(){const g=[],add_=(p,label,minor)=>g.push({p,label,minor}),st=S.stage;
+ if(st===0)add_([1.1,.5,8.5],'Lantern');
+ else if(st===1)add_([elior.x,1.9,elior.z],'Small light');
+ else if(st===2)add_([-12.5,1.5,-21],'Prayer book');
+ else if(st===3){add_([13.4,2.6,-30],'Three wheels')}
+ else if(st===4)add_([0,2,-36],'North');
+ else if(st===5)braziers.forEach(b=>{if(!b.lit)add_([b.x,2,b.z],'Brazier')});
+ else if(st===6)add_([0,2.2,-62],'Gate');
+ return g}
+const pool=[];
+function marks(VP,eye,yaw){const list=opt.marks&&mode==='play'?goals():[],W=innerWidth,H=innerHeight,top=70,bot=isTouch&&H>500?260:60,side=18,used=[],cx=W/2,cy=(top+H-bot)/2;
+ while(pool.length<list.length){const e=document.createElement('div');e.innerHTML='<i></i><u></u><span></span>';$('marks').appendChild(e);pool.push(e)}
+ pool.forEach((e,i)=>{const g=list[i];e.style.display=g?'block':'none';if(!g)return;const p=g.p,c=[0,1,3].map(r=>VP[r]*p[0]+VP[4+r]*p[1]+VP[8+r]*p[2]+VP[12+r]);
+  let x=(c[0]/c[2]*.5+.5)*W,y=(.5-c[1]/c[2]*.5)*H,off=c[2]<=0||x<side||x>W-side||y<top||y>H-bot,ang=0;
+  if(off){const d=sub(p,eye);let dx=d[0]*Math.cos(yaw)-d[2]*Math.sin(yaw),dy=c[2]>0?cy-y:d[1];if(c[2]>0)dx=x-cx;else if(Math.abs(dx)<1)dx=1;if(c[2]<=0)dy*=.2;
+   ang=Math.atan2(-dy,dx);const k=Math.min((cx-side)/(Math.abs(Math.cos(ang))||1e-6),((H-bot-top)/2)/(Math.abs(Math.sin(ang))||1e-6));x=cx+Math.cos(ang)*k;y=cy+Math.sin(ang)*k}
+  e.className='mk'+(off?' off':'')+(g.minor?' minor':'');e.style.left=x+'px';e.style.top=y+'px';e.children[1].style.transform=`rotate(${ang}rad)`;
+  const lx=clamp(x-70,4,W-144);let ly=y+18;while(used.some(u=>Math.abs(u[0]-lx)<130&&Math.abs(u[1]-ly)<15))ly+=15;used.push([lx,ly]);
+  const t=e.children[2];t.style.left=lx-x+'px';t.style.top=ly-y+'px';t.style.textAlign=lx<=4?'left':lx>=W-144?'right':'center';
+  t.textContent=`${g.label} · ${Math.round(Math.hypot(p[0]-eye[0],p[2]-eye[2]))} m`})}
+
+/* ---------- render ---------- */
+const lp=new Float32Array(48),lc=new Float32Array(48);
+function draw(list){for(const o of list){if(o.on===false)continue;gl.uniformMatrix4fv(scene.u.Md,false,o.m);gl.uniform3fv(scene.u.col,o.color);gl.uniform1f(scene.u.mat,o.mat);gl.uniform1f(scene.u.glow,o.glow);gl.bindVertexArray(o.mesh.vao);gl.drawArrays(gl.TRIANGLES,0,o.mesh.n)}}
+function animate(){const t=time;
+ rings.forEach((r,i)=>{const m=M.chain(M.T(13.6,2.6,-30),M.RY(-1.5708),M.T(0,0,i*.06),M.RZ(S.rings[i]*1.0472));r.m=r.marks.m=S.stage>=4?M.mul(m,M.RZ(t*(i%2?.3:-.2))):m});
+ ophan.forEach(o=>{const m=M.chain(M.T(0,13+Math.sin(t*.4)*.3,-70),M.RY(t*(.17+o.i*.09)*(o.i%2?-1:1)),M.RX(o.i*1.1+t*.11*(o.i-1)),M.RZ(t*.08));o.ring.m=o.eyes.m=m;o.pup.m=M.mul(m,M.T(Math.sin(t*.7+o.i*2)*.05,Math.cos(t*1.1+o.i)*.04,0))});
+ gateHalves.forEach(g=>g.m=M.chain(M.T(g.s*3.4,0,-58),M.RY(g.s*gateOpen*1.5),M.T(-g.s*1.7,0,0)));
+ mover.m=M.chain(M.T(moverState.x,0,moverState.z),M.RY(Math.atan2(P.x-moverState.x,P.z-moverState.z)*(moverState.n?1:0)),M.S(1.15,1.15,1.15));
+ if(seraph.on){const base=M.T(0,13+Math.sin(t*.8)*.3,-9);poseWings(seraph.w,base,t,1,1.6);seraph.body.m=base;seraph.head.m=M.mul(base,M.T(0,1.4,0));seraph.light.p=[0,13,-6];seraph.light.c=[22,11,3]}
+ if(comf.on){const base=M.chain(M.T(comf.x,.15+Math.sin(t*1.3)*.08,comf.z),M.RY(comf.yaw));const tw=Math.random()<.012?.25:0;
+  comf.robe.m=base;comf.face.m=M.chain(base,M.T(tw,2.45,.02),M.RZ(Math.sin(t*.7)*.18+tw));comf.hood.m=M.chain(comf.face.m,M.T(0,.05,.19));comf.halo.m=M.chain(base,M.T(0,2.95,-.12),M.RX(1.25),M.RY(Math.sin(t*3)*.2));comf.halo.on=Math.sin(t*17)+Math.sin(t*5.3)>-1.3;
+  poseWings(comf.w,M.mul(base,M.T(0,1.8,0)),-t,comf.spread,2.2);comf.light.p=[comf.x+Math.sin(comf.yaw),3,comf.z+Math.cos(comf.yaw)];comf.light.c=S.stage===4?[4.5,2.8,.9]:[1.1,1.4,2.1]}
+ if(elior.on){const base=M.chain(M.T(elior.x,.95+Math.sin(t*1.7)*.1,elior.z),M.RY(Math.atan2(P.x-elior.x,P.z-elior.z)));elior.body.m=base;elior.head.m=M.mul(base,M.T(0,.8,0));elior.halo.m=M.chain(base,M.T(.02,.98,0),M.RX(1.4),M.RZ(.3));
+  for(const w of elior.w)w.m=M.chain(base,M.T(w.s*.08,.5,-.08),M.S(w.s,1,1),M.RY(.7),M.RZ(.5+Math.sin(t*1.2)*.06));elior.light.p=[elior.x,1.9,elior.z];elior.light.c=[1.7,1.15,.5]}
+}
+function render(){animate();
+ const W=cv.width,H=cv.height;let eye=[P.x,P.y,P.z],yaw=P.yaw,pitch=P.pitch;
+ if(mode==='menu'){eye=[Math.sin(time*.05)*1.2,2.6,-59.5];yaw=Math.sin(time*.07)*.08;pitch=.52}
+ const jit=shake*.02*opt.bob;pitch+=Math.sin(time*37)*jit;yaw+=Math.sin(time*29)*jit;
+ const f=[-Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch)],asp=W/H,fov=asp<1?1.35:1.1;
+ const VP=M.mul(M.persp(fov,asp,.08,140),M.look(eye,[eye[0]+f[0],eye[1]+f[1],eye[2]+f[2]]));
+ marks(VP,eye,yaw);
+ gl.bindFramebuffer(gl.FRAMEBUFFER,main_.f);gl.viewport(0,0,W,H);gl.enable(gl.DEPTH_TEST);gl.clearColor(.006,.007,.014,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+ gl.useProgram(scene.p);const u=scene.u;gl.uniformMatrix4fv(u.VP,false,VP);gl.uniformMatrix4fv(u.LVP,false,LVP);gl.uniform3fv(u.eye,eye);gl.uniform3fv(u.moonDir,moonDir);gl.uniform1f(u.time,time%600);
+ const near=lights.filter(l=>l.c[0]+l.c[2]>0).sort((a,b)=>Math.hypot(a.p[0]-eye[0],a.p[2]-eye[2]-f[2]*5)-Math.hypot(b.p[0]-eye[0],b.p[2]-eye[2]-f[2]*5)).slice(0,16);
+ lp.fill(0);lc.fill(0);near.forEach((l,i)=>{let k=.88+.1*Math.sin(time*9+l.f)+.06*Math.sin(time*23+l.f*3);if(flicker>0&&opt.flash)k*=.25+.75*(Math.sin(time*26+l.f)>0);else if(flicker>0)k*=.45;lp.set(l.p,i*3);lc.set([l.c[0]*k,l.c[1]*k,l.c[2]*k],i*3)});
+ gl.uniform3fv(u.lpos,lp);gl.uniform3fv(u.lcol,lc);gl.uniform1f(u.moon,S.stage===5?.55:.85);gl.uniform1f(u.amb,.11);
+ const lampOn=P.lamp&&mode!=='menu'?(flicker>0?.5:1):0;gl.uniform1f(u.lampOn,lampOn);gl.uniform3fv(u.lamp,[eye[0]+Math.cos(yaw)*.3,eye[1]-.3,eye[2]-Math.sin(yaw)*.3]);gl.uniform3fv(u.fwd,f);
+ gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,smTex);gl.uniform1i(u.sm,1);gl.activeTexture(gl.TEXTURE0);
+ draw(statics);draw(objects);
+ /* particles */
+ for(let i=0;i<NP;i++){const j=i*4;part[j]+=Math.sin(time*.3+i)*.002;part[j+1]+=i<90?.006:-.0025;if(part[j+1]<0)part[j+1]=12;if(part[j+1]>12)part[j+1]=0}
+ gl.useProgram(partP.p);gl.uniformMatrix4fv(partP.u.VP,false,VP);gl.uniform1f(partP.u.h,H);gl.bindVertexArray(pvao);gl.bindBuffer(gl.ARRAY_BUFFER,pbuf);gl.bufferSubData(gl.ARRAY_BUFFER,0,part);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);gl.depthMask(false);gl.drawArrays(gl.POINTS,0,NP);gl.depthMask(true);gl.disable(gl.BLEND);
+ /* bloom + post */
+ gl.bindVertexArray(null);gl.disable(gl.DEPTH_TEST);gl.useProgram(blurP.p);gl.uniform1i(blurP.u.t,0);
+ const pass=(src,dst,dx,dy,th)=>{gl.bindFramebuffer(gl.FRAMEBUFFER,dst.f);gl.viewport(0,0,dst.w,dst.h);gl.bindTexture(gl.TEXTURE_2D,src.t);gl.uniform2f(blurP.u.d,dx,dy);gl.uniform1f(blurP.u.th,th);gl.drawArrays(gl.TRIANGLES,0,3)};
+ pass(main_,b1,1.5/b1.w,0,hdr?.75:.6);pass(b1,b2,0,1.5/b1.h,0);pass(b2,b1,3/b1.w,0,0);pass(b1,b2,0,3/b1.h,0);
+ gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,W,H);gl.useProgram(postP.p);const q=postP.u;gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,b2.t);gl.uniform1i(q.b,1);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,main_.t);gl.uniform1i(q.t,0);
+ /* looking straight into seraphic light dazzles; lowering the gaze clears it */
+ const dazzle=seraph.on&&pitch>.4&&introT>15;blind+=((dazzle?.35*(opt.flash?1:.4):0)-blind)*.03;
+ gl.uniform1f(q.time,time%100);gl.uniform1f(q.fear,clamp((S.fear-35)/65,0,1)*opt.distort*(mode==='menu'?0:1));gl.uniform1f(q.bright,opt.bright);gl.uniform1f(q.white,white);gl.uniform1f(q.blind,blind);gl.drawArrays(gl.TRIANGLES,0,3);
+ gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,null);gl.activeTexture(gl.TEXTURE0)}
+function hud(){const on=mode==='play'||mode==='scene';$('skip').style.display=(mode==='intro'||mode==='scene')?'block':'none';$('top').style.display=mode==='play'?'flex':'none';$('hud').style.display=on?'block':'none';$('touch').style.display=mode==='play'&&isTouch?'block':'none';$('black').style.opacity=(mode==='intro'||mode==='dead')?black:0;
+ if(!on)return;const h=OBJ[S.stage]+'|'+(praying?`Praying… ${Math.min(99,praying/3*100|0)}%`:toastT>0?toastMsg:focus?(isTouch?'':'E · ')+focus.label:'');
+ if(h!==hudT){hudT=h;const[a,b]=h.split('|');$('obj').textContent=a;$('prompt').textContent=b}
+ $('stam').style.opacity=P.stam<.98?.7:0;$('stam').style.transform=`scaleX(${P.stam})`;$('meters').textContent=`${P.hidden?'Hidden':P.crouch?'Crouched':''}${run?' · Running':''}`;
+ for(const b of document.querySelectorAll('#touch [data-a=run]'))b.style.borderColor=run?'#ffd98a':'';for(const b of document.querySelectorAll('#touch [data-a=crouch]'))b.style.borderColor=P.crouch?'#ffd98a':''}
+function step(dt){if(mode!=='panel')time+=dt;update(dt);hud()}
+let last=performance.now();
+function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;step(dt);render();requestAnimationFrame(loop)}
+addEventListener('visibilitychange',()=>{if(AC)document.hidden?AC.suspend():AC.resume()});
+menu();
+try{const h=window.claude&&window.claude.hot;if(h){h.snapshot(()=>({s:mode==='menu'?null:Object.assign({},S,{x:P.x,z:P.z,yaw:P.yaw})}));h.ready&&h.ready(d=>{if(d&&d.s)load(d.s)})}}catch(e){}
+window.__bna={S:()=>S,P,comf,AI,act,step,render,get mode(){return mode},set passage(v){passage=v},targets,prayStart,endIntro,braziers};
+requestAnimationFrame(loop);
+</script></body></html>
